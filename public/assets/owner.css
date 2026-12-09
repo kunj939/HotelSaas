@@ -162,3 +162,100 @@ body:has(.owner-workspace) .modal h2{font-size:26px}
 body:has(.owner-workspace) .modal-wrap{padding:20px}
 
 @media(prefers-reduced-motion:reduce){.owner-workspace *{animation:none!important;transition:none!important}}
+
+/* ===== Pop style: restaurant name brand, lime nav, and bold Dashboard + Orders pages ===== */
+.owner-workspace{--ink:#10291f;--lime:#c8f169;--peach:#ffcf9e;--lav:#cfd6ff;--forest:#153c30}
+
+/* Sidebar brand and navigation (all owner pages) */
+.owner-workspace .sidebar-brand .logo{background:var(--lime);color:var(--ink);font-weight:800;font-size:21px;box-shadow:3px 3px 0 #00000040}
+.owner-workspace .sidebar-brand b{display:block;max-width:138px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;letter-spacing:-.02em;font-size:17px!important}
+.owner-workspace .nav-item{border-radius:14px;font-weight:600}
+.owner-workspace .nav-item.active{background:var(--lime);box-shadow:none;color:var(--ink);font-weight:800}
+.owner-workspace .nav-item.active .emoji{filter:none}
+.owner-workspace .nav-item:hover:not(.active){background:#ffffff1c}
+.owner-workspace .mobile-menu button.active{background:var(--lime);color:var(--ink)}
+
+/* Shared look for Dashboard and Orders */
+.owner-workspace[data-owner-tab="overview"],.owner-workspace[data-owner-tab="orders"]{
+ background:radial-gradient(circle at 94% -6%,#e4f7a6 0,transparent 32%),radial-gradient(circle at -4% 104%,#ffe2bd 0,transparent 30%),#f8f6ec}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar{border-bottom:0;padding-bottom:6px;margin-bottom:26px}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar h1{font-family:var(--font-body);font-weight:800;font-size:clamp(34px,3.6vw,52px);letter-spacing:-.05em;line-height:1.02;color:var(--ink)}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar p{font-size:15px;font-weight:500;color:#4d6a5c}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .outlet-switcher{border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);background:#fff}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .outlet-symbol{background:var(--lime);color:var(--ink)}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .icon-btn{border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink);background:#fff}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-panel{border:2px solid var(--ink);border-radius:24px;box-shadow:6px 6px 0 var(--ink);background:#fff;padding:30px}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .section-head h2{font-weight:800;font-size:22px;letter-spacing:-.035em;color:var(--ink)}
+
+/* Dashboard: four colour-blocked stat tiles */
+.owner-workspace[data-owner-tab="overview"] .grid4{gap:22px}
+.owner-workspace[data-owner-tab="overview"] .metric{min-height:184px;padding:26px;border:2px solid var(--ink);border-radius:24px;box-shadow:6px 6px 0 var(--ink);transition:transform .15s,box-shadow .15s;border-top-width:2px}
+.owner-workspace[data-owner-tab="overview"] .metric:hover{transform:translate(-2px,-2px);box-shadow:9px 9px 0 var(--ink)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(1){background:var(--lime)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(2){background:var(--peach)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(3){background:var(--lav)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4){background:var(--forest)}
+.owner-workspace[data-owner-tab="overview"] .metric .label{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink)}
+.owner-workspace[data-owner-tab="overview"] .metric .number{font-family:var(--font-body);font-size:clamp(44px,4.6vw,68px);font-weight:800;letter-spacing:-.06em;line-height:1;color:var(--ink);margin-top:18px}
+.owner-workspace[data-owner-tab="overview"] .metric .caption{color:#2c4a3c;font-weight:600;font-size:12px}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .label{color:#a9d98f}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .label::before{content:"● ";color:var(--lime)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{color:var(--lime);font-size:clamp(30px,3vw,44px);letter-spacing:-.04em;margin-top:26px}
+
+/* Dashboard: quick action buttons */
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{min-height:52px;padding:12px 22px;border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);font-size:14px;font-weight:800;color:var(--ink);transition:transform .12s,box-shadow .12s}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);color:var(--ink)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1){background:var(--forest);color:var(--lime)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1):hover{background:var(--forest);color:var(--lime)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(2){background:var(--lime)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(3){background:var(--lav)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(4){background:var(--peach)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(2):hover{background:var(--lime)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(3):hover{background:var(--lav)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(4):hover{background:var(--peach)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .soft{background:#fff6cf;border:2px dashed var(--ink);border-radius:18px;padding:22px}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .soft .bold{font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+
+/* Orders: toolbar */
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar{border-bottom:2px dashed #10291f55}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:4px}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs button{color:var(--ink);font-weight:600;border-radius:10px}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs button.active{background:var(--ink);color:var(--lime);box-shadow:none;font-weight:800}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar>button.btn{background:#fff;border:2px solid var(--ink);border-radius:12px;color:var(--ink);font-weight:700;box-shadow:3px 3px 0 var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar [aria-pressed="true"]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+
+/* Orders: status-coloured cards */
+.owner-workspace[data-owner-tab="orders"] .order-card{--st:#d9dfdb;border:2px solid var(--ink);border-top:12px solid var(--st);border-radius:22px;box-shadow:5px 5px 0 var(--ink);background:#fff;padding:22px;transition:transform .15s,box-shadow .15s}
+.owner-workspace[data-owner-tab="orders"] .order-card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="new"]{--st:#ffb84d}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="accepted"]{--st:#7fb6ff}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="preparing"]{--st:#c29bff}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="ready"]{--st:#6fdc93}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="served"]{--st:#c8f169}
+.owner-workspace[data-owner-tab="orders"] .order-card.highlight{background:#fff8e1;box-shadow:5px 5px 0 var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card h3{font-family:var(--font-body);font-size:25px;font-weight:800;letter-spacing:-.04em;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .eyebrow{font-weight:800;color:#4d6a5c;letter-spacing:.1em}
+.owner-workspace[data-owner-tab="orders"] .order-card .badge{background:var(--st);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800}
+.owner-workspace[data-owner-tab="orders"] .token-chip{background:var(--lime);color:var(--ink);border:2px solid var(--ink);border-radius:12px;font-weight:800;box-shadow:2px 2px 0 var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-items{border-top:2px dashed #10291f40;border-bottom:2px dashed #10291f40;gap:9px;padding:16px 0}
+.owner-workspace[data-owner-tab="orders"] .order-items p{font-size:14px;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card>.row:last-child{border-top:0;padding-top:12px}
+.owner-workspace[data-owner-tab="orders"] .order-card>.row:last-child>.row:first-child>b{font-size:22px;font-weight:800;letter-spacing:-.04em;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn{border:2px solid var(--ink);border-radius:12px;box-shadow:2px 2px 0 var(--ink);font-weight:800;background:var(--forest);color:var(--lime);transition:transform .12s,box-shadow .12s}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink);background:var(--forest);color:var(--lime)}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.ghost,.owner-workspace[data-owner-tab="orders"] .order-card .btn.outline{background:#fff;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.ghost:hover,.owner-workspace[data-owner-tab="orders"] .order-card .btn.outline:hover{background:#fff;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.gold-btn,.owner-workspace[data-owner-tab="orders"] .order-card .btn.gold-btn:hover{background:var(--peach);color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.danger,.owner-workspace[data-owner-tab="orders"] .order-card .btn.danger:hover{background:#ffa699;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .group-actions{border-top:2px dashed #10291f40}
+.owner-workspace[data-owner-tab="orders"] .group-action .caption{color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .empty{border:2px dashed var(--ink);border-radius:22px;background:#fffbe9;color:var(--ink);font-weight:700}
+
+@media(max-width:660px){
+ :is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-panel{padding:20px;box-shadow:4px 4px 0 var(--ink)}
+ .owner-workspace[data-owner-tab="overview"] .metric{min-height:150px;padding:18px;box-shadow:4px 4px 0 var(--ink)}
+ .owner-workspace[data-owner-tab="overview"] .metric .number{font-size:40px}
+ .owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{font-size:28px;margin-top:22px}
+ .owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{flex:1 1 calc(50% - 10px)}
+ .owner-workspace[data-owner-tab="orders"] .order-card{box-shadow:4px 4px 0 var(--ink)}
+}
