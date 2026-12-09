@@ -43,8 +43,8 @@ async function ownerTables(){
  if(S.tablesPrimed&&newTotal>(S.tablesSeenNew||0)){toast('🔔 New order received!')}
  S.tablesSeenNew=newTotal;S.tablesPrimed=true;
  const tiles=tables.map(t=>{const s=t.session;
-  if(!s)return `<button class="table-tile" data-table-new="${t.table_no}" aria-label="Table ${t.table_no} is free. Take an order"><span class="table-no">${t.table_no}</span><span class="caption">Free · tap to take order</span></button>`;
-  return `<button class="table-tile occupied${s.new_orders?' needs-action':''}" data-table-bill="${s.id}" aria-label="Table ${t.table_no} open bill"><span class="table-no">${t.table_no}</span><b>${money(s.total)}</b><span class="caption">${s.orders} order${s.orders===1?'':'s'}${s.live?` · ${s.live} live`:''}</span>${s.new_orders?`<span class="badge warn">${s.new_orders} new</span>`:''}<span class="caption">Opened ${esc(dateText(s.opened_at).split(', ').pop())}</span></button>`;
+  if(!s)return `<button class="table-tile" data-table-new="${t.table_no}" aria-label="Table ${t.table_no} is free. Take an order"><span class="table-no">Table ${t.table_no}</span><span class="caption">Free · tap to take order</span></button>`;
+  return `<button class="table-tile occupied${s.new_orders?' needs-action':''}" data-table-bill="${s.id}" aria-label="Table ${t.table_no} open bill"><span class="table-no">Table ${t.table_no}</span><b>${money(s.total)}</b><span class="caption">${s.orders} order${s.orders===1?'':'s'}${s.live?` · ${s.live} live`:''}</span>${s.new_orders?`<span class="badge warn">${s.new_orders} new</span>`:''}<span class="caption">Opened ${esc(dateText(s.opened_at).split(', ').pop())}</span></button>`;
  }).join('');
  const body=data.counter
   ? '<div class="empty">Counter mode has no table bills. Customers pay at the counter with a token. Use Orders for WhatsApp and phone orders.</div>'

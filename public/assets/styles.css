@@ -664,3 +664,22 @@ select{appearance:auto}
 .bill-foot.strong{font-weight:700;color:#000}
 body[data-paper="a4"].printing-bill #bill-print{font-size:14px}
 @media print{.bill-paper{box-shadow:none;border-radius:0;max-width:none}}
+
+/* Phone and desktop polish: stat cards, bottom menu, tiles */
+.metric::after{z-index:0}
+.metric>*{position:relative;z-index:1}
+@media(max-width:660px){
+  .mobile-menu{justify-content:flex-start!important;overflow-x:auto;overflow-y:hidden;gap:2px;padding:0 6px env(safe-area-inset-bottom)}
+  .mobile-menu button{flex:0 0 auto;min-width:76px;max-width:none;padding:4px 8px;white-space:nowrap;font-size:11px}
+  .mobile-menu button span{font-size:18px}
+  .table-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .table-tile{min-height:104px;padding:12px}
+}
+
+/* Wider screens: dialogs open in the middle instead of sliding up from the bottom */
+@media(min-width:661px){
+  .modal-wrap{align-items:center}
+  .modal{border-radius:24px;max-height:88vh}
+}
+/* Keep item prices clear of item names on narrow screens */
+.order-items span[style]{margin-left:12px;white-space:nowrap}
