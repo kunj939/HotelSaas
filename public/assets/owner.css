@@ -90,6 +90,9 @@
 .owner-workspace .order-card>.row:last-child{border-top:1px solid var(--line);padding-top:16px;margin-top:0;gap:14px}
 .owner-workspace .order-card>.row:last-child>.row:last-child{margin-left:auto}
 
+.owner-workspace .group-actions{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.owner-workspace .group-action{gap:10px}
+
 /* Wide desktop: three order columns */
 @media(min-width:1600px){.owner-workspace .order-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
