@@ -31,17 +31,20 @@
     receipt: '<path d="M5 3v18l3-2 4 2 4-2 3 2V3l-3 2-4-2-4 2ZM9 9h6M9 13h6"/>',
     bell: '<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5ZM10 21h4"/>',
     download: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',
+    online: '<path d="m10 13 4-4M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M13 17a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/>',
+    billing: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
+    qr: '<path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM19 15h2v6h-6v-2"/>',
   };
   const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.menu}</svg>`;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = value => '₹' + new Intl.NumberFormat('en-IN', {maximumFractionDigits: 0}).format(value);
   const presets = {
-    menu: {orders:false,tables:false,reports:false,posters:false,outlets:false},
-    counter: {orders:true,tables:false,reports:false,posters:false,outlets:false},
-    dinein: {orders:true,tables:true,reports:false,posters:false,outlets:false},
+    menu: {orders:false,tables:false,reports:false,posters:false,online:false,outlets:false},
+    counter: {orders:true,tables:false,reports:false,posters:false,online:false,outlets:false},
+    dinein: {orders:true,tables:true,reports:false,posters:false,online:false,outlets:false},
   };
   const initial = () => ({
-    language:'en', view:'owner', page:'home', filter:'all', search:'', accepting:true,
+    language:'en', view:'owner', page:'home', filter:'all', channel:'all', search:'', accepting:true, onlineLinkCreated:false,
     features:{...presets.dinein},
     menu:[
       {id:1,name:'Paneer butter masala',hi:'पनीर बटर मसाला',price:260,category:'Main course',categoryHi:'मेन कोर्स',emoji:'🥘',tone:'',available:true},
@@ -71,20 +74,21 @@
     {key:'orders',name:t('Orders & tokens','ऑर्डर और टोकन'),description:t('Receive orders and move them through the kitchen.','ऑर्डर लें और रसोई में उनका स्टेटस बदलें।'),icon:'orders'},
     {key:'tables',name:t('Tables & bills','टेबल और बिल'),description:t('See occupied tables and close their bills. Requires orders.','भरी हुई टेबल देखें और बिल पूरा करें। ऑर्डर सुविधा ज़रूरी है।'),icon:'tables'},
     {key:'reports',name:t('Sales reports','बिक्री की रिपोर्ट'),description:t('A simple look at orders and popular dishes.','ऑर्डर और पसंदीदा डिश की आसान रिपोर्ट।'),icon:'reports'},
-    {key:'posters',name:t('Promotional posters','प्रचार के पोस्टर'),description:t('A little help spreading the word.','रेस्टोरेंट के प्रचार के लिए पोस्टर।'),icon:'posters'},
+    {key:'posters',name:t('Party posters','पार्टी पोस्टर'),description:t('Optional. Download a party poster only when the restaurant needs it.','वैकल्पिक। ज़रूरत होने पर ही पार्टी पोस्टर की सुविधा दें।'),icon:'posters',optional:true},
+    {key:'online',name:t('Online ordering link','ऑनलाइन ऑर्डर लिंक'),description:t('Optional. Create a separate customer ordering link and online order filter. Requires orders.','वैकल्पिक। ग्राहकों के लिए अलग ऑर्डर लिंक और ऑनलाइन ऑर्डर फ़िल्टर। ऑर्डर सुविधा ज़रूरी है।'),icon:'online',optional:true},
     {key:'outlets',name:t('Multiple outlets','एक से ज़्यादा आउटलेट'),description:t('For owners who manage more than one location.','उनके लिए जिनकी एक से ज़्यादा शाखाएँ हैं।'),icon:'outlets'},
   ];
-  const pageName = page => ({home:t('Home','होम'),orders:t('Orders','ऑर्डर'),menu:t('Menu','मेन्यू'),tables:t('Tables & bills','टेबल और बिल'),more:t('More','और'),reports:t('Reports','रिपोर्ट'),posters:t('Posters','पोस्टर'),outlets:t('Outlets','आउटलेट')})[page] || t('Home','होम');
-  const allowed = page => ['home','menu','more'].includes(page) || state.features[page] === true;
-  const navItems = () => ['home',...(state.features.orders?['orders']:[]),'menu',...(state.features.tables?['tables']:[]),'more'];
+  const pageName = page => ({home:t('Dashboard','डैशबोर्ड'),orders:t('Orders','ऑर्डर'),menu:t('Menu','मेन्यू'),tables:t('Tables & bills','टेबल और बिल'),more:t('Settings','सेटिंग्स'),reports:t('Analytics','रिपोर्ट'),posters:t('Party posters','पार्टी पोस्टर'),online:t('Online order link','ऑनलाइन ऑर्डर लिंक'),outlets:t('My outlets','मेरे आउटलेट'),billing:t('Billing','बिलिंग')})[page] || t('Dashboard','डैशबोर्ड');
+  const allowed = page => ['home','menu','more','billing'].includes(page) || state.features[page] === true;
+  const navItems = (mobile=false) => mobile?['home',...(state.features.orders?['orders']:[]),'menu',...(state.features.tables?['tables']:[]),'more']:['home',...(state.features.outlets?['outlets']:[]),...(state.features.orders?['orders']:[]),'menu',...(state.features.tables?['tables']:[]),...(state.features.reports?['reports']:[]),'billing',...(state.features.posters?['posters']:[]),...(state.features.online?['online']:[]),'more'];
   function nav(mobile = false) {
-    return `<nav class="${mobile?'mobile-nav':'side-nav'}" aria-label="${t(mobile?'Mobile navigation':'Main navigation',mobile?'मोबाइल नेविगेशन':'मुख्य नेविगेशन')}">${navItems().map(page => `<button type="button" class="nav-button ${state.page === page || (page === 'more' && ['reports','posters','outlets'].includes(state.page))?'active':''}" data-page="${page}" ${state.page===page?'aria-current="page"':''}>${icon(page)}<span>${pageName(page)}</span>${page==='orders'&&newOrders().length?`<span class="count">${newOrders().length}</span>`:''}</button>`).join('')}</nav>`;
+    return `<nav class="${mobile?'mobile-nav':'side-nav'}" aria-label="${t(mobile?'Mobile navigation':'Main navigation',mobile?'मोबाइल नेविगेशन':'मुख्य नेविगेशन')}">${navItems(mobile).map(page => `<button type="button" class="nav-button ${state.page === page || (mobile&&page === 'more' && ['reports','posters','online','outlets','billing'].includes(state.page))?'active':''}" data-page="${page}" ${state.page===page?'aria-current="page"':''}>${icon(page==='more'?'settings':page)}<span>${pageName(page)}</span>${page==='orders'&&newOrders().length?`<span class="count">${newOrders().length}</span>`:''}</button>`).join('')}</nav>`;
   }
   function quick(iconName, title, subtitle, action, value='') {
     return `<button type="button" class="quick-action" data-action="${action}" ${value?`data-value="${esc(value)}"`:''}><span class="quick-icon">${icon(iconName)}</span><span><b>${title}</b><small>${subtitle}</small></span>${icon('chevron')}</button>`;
   }
   function pageHeading(title, subtitle, action = '') {
-    return `<div class="page-heading"><div><div class="eyebrow">${t('Gulmohar Kitchen · Sample restaurant','गुलमोहर किचन · सैंपल रेस्टोरेंट')}</div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
+    return `<div class="page-heading"><div><h1>${title}</h1><p>${subtitle}</p></div><div class="heading-tools"><button class="restaurant-chip" data-action="restaurant-details">${icon('store')}<span><small>${t('Sample restaurant','सैंपल रेस्टोरेंट')}</small><b>Gulmohar Kitchen</b></span></button><button class="language" data-action="language" aria-label="${t('Switch to Hindi','अंग्रेज़ी में बदलें')}">${t('हिंदी','English')}</button>${action}</div></div>`;
   }
   function orderRows(orders) {
     if (!orders.length) return `<div class="empty">${icon('check')}<h3>${t('All caught up.','सब काम पूरा हो गया।')}</h3><p>${t('Orders will appear here when they come in.','नए ऑर्डर यहाँ दिखाई देंगे।')}</p></div>`;
@@ -96,31 +100,37 @@
     }).join('')}<div class="order-list-foot">${icon('clock')}${t('Sample orders. Try accepting one to see how it works.','सैंपल ऑर्डर हैं। एक ऑर्डर लेकर देखें कि यह कैसे काम करता है।')}</div></div>`;
   }
   function home() {
-    const count = newOrders().length;
-    const total = 4865+state.orders.reduce((sum,o)=>sum+orderTotal(o),0);
-    const summary=(label,value,note,symbol,extra='')=>`<article class="summary-card ${extra}"><div class="summary-label">${label}<span class="summary-icon">${icon(symbol)}</span></div><div class="summary-value">${value}</div><p>${note}</p></article>`;
-    const summaryItems=state.features.orders?[
-      summary(t('Today’s orders','आज के ऑर्डर'),14+state.orders.length,t('A good day in the making','आज मिले कुल ऑर्डर'),'orders'),
-      summary(t('Live orders','चालू ऑर्डर'),liveOrders().length,t('In your kitchen right now','अभी रसोई में काम चल रहा है'),'clock'),
-      summary(t('Order value','ऑर्डर की राशि'),money(total),t('Payment collection not confirmed','प्राप्त भुगतान की पुष्टि नहीं'),'receipt'),
-      summary(t('Ordering status','ऑर्डर की स्थिति'),state.accepting?t('Accepting','चालू'):t('Paused','बंद'),state.accepting?t('Guests can place new orders','मेहमान नए ऑर्डर दे सकते हैं'):t('Existing orders stay open','पुराने ऑर्डर खुले हैं'),'store','status-summary'),
+    const total=4865+state.orders.reduce((sum,o)=>sum+orderTotal(o),0);
+    const summary=(label,value,note='')=>`<article class="summary-card"><div class="summary-label">${label}</div><div class="summary-value">${value}</div>${note?`<p>${note}</p>`:''}</article>`;
+    const status=state.features.orders?`<button class="summary-switch" data-action="accepting" role="switch" aria-checked="${state.accepting}" aria-label="${t('Accept new orders','नए ऑर्डर लेना')}">${state.accepting?t('Accepting','चालू'):t('Paused','बंद')}</button>`:t('View only','सिर्फ़ मेन्यू');
+    const cards=state.features.orders?[
+      summary(t('Today’s orders','आज के ऑर्डर'),14+state.orders.length),
+      summary(t('Live orders','चालू ऑर्डर'),liveOrders().length),
+      summary(t('Order value','ऑर्डर की राशि'),money(total),t('Not confirmed payment collection','प्राप्त भुगतान की पुष्टि नहीं')),
+      summary(t('Menu status','मेन्यू की स्थिति'),status),
     ]:[
-      summary(t('Your dishes','आपकी डिश'),state.menu.length,t('On your digital menu','आपके डिजिटल मेन्यू में'),'menu'),
-      summary(t('Available','उपलब्ध'),state.menu.filter(d=>d.available).length,t('Ready for your guests','मेहमानों के लिए तैयार'),'check'),
-      summary(t('Sold out','खत्म'),state.menu.filter(d=>!d.available).length,t('Easy to switch back on','एक टैप में फिर चालू करें'),'clock'),
-      summary(t('Menu mode','मेन्यू का प्रकार'),t('View only','सिर्फ़ मेन्यू'),t('Ordering is not enabled','ऑर्डर की सुविधा बंद है'),'store','status-summary'),
+      summary(t('Your dishes','आपकी डिश'),state.menu.length),
+      summary(t('Available','उपलब्ध'),state.menu.filter(d=>d.available).length),
+      summary(t('Sold out','खत्म'),state.menu.filter(d=>!d.available).length),
+      summary(t('Menu status','मेन्यू की स्थिति'),status),
     ];
-    const noticeTitle=!state.features.orders?t('Your menu is ready to welcome guests.','आपका मेन्यू मेहमानों के लिए तैयार है।'):count?t(`${count} new ${count===1?'order is':'orders are'} waiting.`,`${count} नए ऑर्डर आपका इंतज़ार कर रहे हैं।`):t('All new orders are taken care of.','सभी नए ऑर्डर ले लिए गए हैं।');
-    return pageHeading(t('Good evening, Amit.','नमस्ते, अमित।'),t('Here’s how your restaurant is doing today.','आज आपके रेस्टोरेंट का हाल, एक नज़र में।'),`<button class="btn" data-action="preview-menu">${icon('eye')}${t('View your menu','अपना मेन्यू देखें')}</button>`)+`
-      <div class="summary-grid">${summaryItems.join('')}</div>
-      <section class="service-notice"><div class="notice-icon">${icon(state.features.orders&&count?'bell':'check')}</div><div class="notice-copy"><h2>${noticeTitle}</h2><p>${state.features.orders?t('A quick look now keeps your service running smoothly.','ऑर्डर पर एक नज़र डालें और सर्विस आसान रखें।'):t('Keep dishes, prices and availability up to date.','डिश, कीमत और उपलब्धता अपडेट रखें।')}</p></div><button class="btn primary" data-page="${state.features.orders?'orders':'menu'}">${t(state.features.orders?'View live orders':'Manage menu',state.features.orders?'चालू ऑर्डर देखें':'मेन्यू बदलें')}</button></section>
-      <div class="content-grid"><section class="dashboard-panel orders-panel"><div class="section-head"><div><h2>${state.features.orders?t('Live orders','चालू ऑर्डर'):t('From your menu','आपके मेन्यू से')}</h2><p>${state.features.orders?t('Every table, a little closer to served.','हर टेबल के ऑर्डर पर नज़र रखें।'):t('Your dishes, just a tap away.','आपकी डिश, एक टैप पर।')}</p></div><button class="text-link" data-page="${state.features.orders?'orders':'menu'}">${t('View all','सभी देखें')}</button></div>${state.features.orders?orderRows(liveOrders().slice(0,3)):`<div class="menu-list">${state.menu.slice(0,3).map(dishRow).join('')}</div>`}</section>
-      <section class="dashboard-panel actions-panel"><div class="section-head"><div><h2>${t('Quick actions','झटपट काम')}</h2><p>${t('The little things, made easier.','रोज़ के काम, अब और आसान।')}</p></div></div><div class="quick-list">${quick('plus',t('Add a dish','नई डिश जोड़ें'),t('Bring something new to the menu.','मेन्यू में कुछ नया जोड़ें।'),'add-dish')}${quick('menu',t('Manage availability','डिश चालू या बंद करें'),t('Sold out? Switch a dish off.','खत्म हो गई? डिश बंद करें।'),'navigate','menu')}${state.features.tables?quick('tables',t('Tables & bills','टेबल और बिल'),t('Open tables and their running bills.','खुली टेबल और उनके बिल।'),'navigate','tables'):quick('eye',t('Preview your menu','अपना मेन्यू देखें'),t('See what your guests will see.','देखें मेहमानों को क्या दिखेगा।'),'preview-menu')}</div></section></div>
-      <div class="service-footer"><span class="service-footer-icon">${icon('leaf')}</span><div><b>${t('Made for the way you work.','आपके काम के हिसाब से।')}</b><p>${t('Your dashboard shows only the tools your restaurant needs.','आपके पैनल में सिर्फ़ आपके काम की सुविधाएँ दिखती हैं।')}</p></div><button class="text-link" data-action="help">${t('Need a hand?','मदद चाहिए?')}</button></div>`;
+    return pageHeading(t('Good evening, Amit 👋','नमस्ते, अमित 👋'),t('Here is how your restaurant is doing today.','आज आपके रेस्टोरेंट का हाल, एक नज़र में।'))+`
+      <div class="summary-grid">${cards.join('')}</div>
+      <section class="card home-actions"><h2>${t('Quick actions','झटपट काम')}</h2><div class="action-row">
+        ${state.features.orders?`<button class="btn primary" data-page="orders">${icon('orders')}${t('View live orders','चालू ऑर्डर देखें')}</button>`:''}
+        <button class="btn soft" data-action="add-dish">${icon('plus')}${t('Add a dish','डिश जोड़ें')}</button>
+        <button class="btn" data-action="download-qr">${icon('qr')}${t('Download QR','QR डाउनलोड करें')}</button>
+        ${state.features.posters?`<button class="btn gold" data-page="posters">${icon('posters')}${t('Party poster','पार्टी पोस्टर')}</button>`:''}
+        ${state.features.online?`<button class="btn" data-page="online">${icon('online')}${t('Create online order link','ऑनलाइन ऑर्डर लिंक बनाएँ')}</button>`:''}
+      </div><div class="outlet-summary"><b>Gulmohar Kitchen</b><p>${state.features.tables?t('8 tables · Table service','8 टेबल · टेबल सर्विस'):state.features.orders?t('Counter ordering · Tokens','काउंटर ऑर्डर · टोकन'):t('Digital menu','डिजिटल मेन्यू')} · ${t('Sample subscription till 31 Dec 2026','सैंपल सब्सक्रिप्शन 31 दिसंबर 2026 तक')}</p></div></section>`;
   }
   function orders() {
-    const shown = state.orders.filter(o => state.filter==='all'||o.status===state.filter);
-    return pageHeading(t('Every order, under control.','हर ऑर्डर, आपके सामने।'),t('Accept it. Prepare it. Serve it with a smile.','ऑर्डर लें। तैयार करें। खुशी से परोसें।'),`<button class="btn primary" data-action="add-order">${icon('plus')}${t('Add an order','ऑर्डर जोड़ें')}</button>`)+`<div class="tabs" aria-label="${t('Filter orders','ऑर्डर फ़िल्टर')}">${['all','new','preparing','ready','served'].map(s=>`<button class="filter-button ${state.filter===s?'active':''}" data-filter="${s}" aria-pressed="${state.filter===s}">${s==='all'?t('All orders','सभी ऑर्डर'):statusName(s)}${s==='new'?' · '+newOrders().length:''}</button>`).join('')}</div>`+orderRows(shown);
+    if(!state.features.online)state.channel='all';
+    const shown=state.orders.filter(o=>(state.filter==='all'||o.status===state.filter)&&(state.channel!=='online'||o.channel==='online'));
+    return pageHeading(t('Orders','ऑर्डर'),t('Accept, prepare and track every order.','हर ऑर्डर लें, तैयार करें और उसका स्टेटस देखें।'))+`
+      <section class="card order-queue"><div class="section-head"><h2>${t('Order queue','ऑर्डर की सूची')}</h2><button class="btn small soft" data-action="add-order">${icon('plus')}${t('Add order','ऑर्डर जोड़ें')}</button></div>
+      <div class="queue-toolbar">${state.features.online?`<div class="queue-channels" aria-label="${t('Order channel','ऑर्डर का प्रकार')}">${['all','online'].map(c=>`<button class="filter-button ${state.channel===c?'active':''}" data-channel="${c}" aria-pressed="${state.channel===c}">${c==='all'?t('All orders','सभी ऑर्डर'):t('Online orders','ऑनलाइन ऑर्डर')}</button>`).join('')}</div>`:''}
+      <div class="tabs" aria-label="${t('Order status','ऑर्डर की स्थिति')}">${['all','new','preparing','ready','served'].map(f=>`<button class="filter-button ${state.filter===f?'active':''}" data-filter="${f}" aria-pressed="${state.filter===f}">${f==='all'?t('All statuses','सभी स्थिति'):statusName(f)}${f==='new'?' · '+newOrders().length:''}</button>`).join('')}</div></div>${orderRows(shown)}</section>`;
   }
   function dishRow(dish) {
     return `<article class="dish"><div class="dish-art ${dish.tone}" aria-hidden="true">${dish.emoji}</div><div class="order-info"><h3><span class="veg" aria-label="${t('Vegetarian','शाकाहारी')}"></span>${esc(dishName(dish))}</h3><p>${money(dish.price)} <span class="muted">· ${esc(state.language==='hi'?dish.categoryHi:dish.category)}</span></p></div><button class="toggle" role="switch" aria-checked="${dish.available}" aria-label="${t('Availability: ','उपलब्धता: ')+esc(dishName(dish))}" data-action="toggle-dish" data-value="${dish.id}"><span class="toggle-label">${dish.available?t('Available','उपलब्ध'):t('Sold out','खत्म')}</span><span class="switch-track"></span></button></article>`;
@@ -141,13 +151,33 @@
     }).join('')}</div>`;
   }
   function more() {
-    return pageHeading(t('A few more helpful things.','कुछ और काम की चीज़ें।'),t('Everything else, neatly out of the way.','बाकी सुविधाएँ, एक जगह पर।'))+`<div class="more-grid">${quick('store',t('Restaurant details','रेस्टोरेंट की जानकारी'),t('Name, hours and contact information.','नाम, समय और संपर्क की जानकारी।'),'restaurant-details')}${quick('receipt',t('Your subscription','आपका सब्सक्रिप्शन'),t('Sample plan · Active until 31 Dec 2026','सैंपल प्लान · 31 दिसंबर 2026 तक चालू'),'subscription')}${features().filter(f=>['reports','posters','outlets'].includes(f.key)&&state.features[f.key]).map(f=>quick(f.icon,f.name,f.description,'navigate',f.key)).join('')}${quick('help',t('Need a hand?','मदद चाहिए?'),t('Your onboarding admin is here to help.','आपका एडमिन मदद के लिए है।'),'help')}</div><div class="wide-note">${icon('settings')}<span>${t('Only tools enabled for this restaurant appear here. Try “Admin controls” above to change them.','यहाँ सिर्फ़ आपके रेस्टोरेंट की चालू सुविधाएँ दिखती हैं। ऊपर “एडमिन कंट्रोल” से बदलकर देखें।')}</span></div>`;
+    return pageHeading(t('Settings','सेटिंग्स'),t('Your restaurant details and enabled tools.','आपके रेस्टोरेंट की जानकारी और चालू सुविधाएँ।'))+`<div class="more-grid">${quick('store',t('Restaurant details','रेस्टोरेंट की जानकारी'),t('Name, hours and contact information.','नाम, समय और संपर्क की जानकारी।'),'restaurant-details')}${quick('eye',t('Preview menu','मेन्यू देखें'),t('See what your guests will see.','देखें मेहमानों को क्या दिखेगा।'),'preview-menu')}${quick('receipt',t('Your subscription','आपका सब्सक्रिप्शन'),t('Sample plan · Active until 31 Dec 2026','सैंपल प्लान · 31 दिसंबर 2026 तक चालू'),'navigate','billing')}${features().filter(f=>['reports','posters','online','outlets'].includes(f.key)&&state.features[f.key]).map(f=>quick(f.icon,f.name,f.description,'navigate',f.key)).join('')}${quick('help',t('Need a hand?','मदद चाहिए?'),t('Your onboarding admin is here to help.','आपका एडमिन मदद के लिए है।'),'help')}</div><div class="wide-note">${icon('settings')}<span>${t('Only tools enabled for this restaurant appear here. Try “Admin controls” above to change them.','यहाँ सिर्फ़ आपके रेस्टोरेंट की चालू सुविधाएँ दिखती हैं। ऊपर “एडमिन कंट्रोल” से बदलकर देखें।')}</span></div>`;
   }
   function reports() {
     return pageHeading(t('A little clarity on your day.','आज के काम की साफ तस्वीर।'),t('Illustrative weekly figures for this sample restaurant.','इस सैंपल रेस्टोरेंट के लिए उदाहरण की साप्ताहिक रिपोर्ट।'))+`<section class="card"><div class="row between"><h2>${t('Orders this week','इस हफ़्ते के ऑर्डर')}</h2><span class="badge ready">${t('Sample data','सैंपल डेटा')}</span></div><div class="report-bars">${[18,25,21,32,28,42,18].map((n,i)=>`<div class="bar-column"><b>${n}</b><svg class="bar" viewBox="0 0 50 50" preserveAspectRatio="none" height="${n*2.5}" aria-hidden="true"><rect width="50" height="50" fill="currentColor" stroke="none"/></svg><span>${t(['Thu','Fri','Sat','Sun','Mon','Tue','Wed'][i],['गुरु','शुक्र','शनि','रवि','सोम','मंगल','बुध'][i])}</span></div>`).join('')}</div><p class="admin-note">${t('Popular dish: Paneer butter masala · Order value is not confirmed payment collection.','सबसे लोकप्रिय: पनीर बटर मसाला · ऑर्डर की राशि, प्राप्त भुगतान की पुष्टि नहीं है।')}</p></section>`;
   }
+  function billing() {
+    return pageHeading(t('Billing','बिलिंग'),t('Your subscription and renewal details.','आपके सब्सक्रिप्शन और रिन्यूअल की जानकारी।'))+`<section class="card billing-card"><div class="row between wrap"><div><h2>${t('Your subscription','आपका सब्सक्रिप्शन')}</h2><p class="admin-note">Gulmohar Kitchen · ${t('Sample account','सैंपल अकाउंट')}</p></div><span class="badge ready">${t('Active','चालू')}</span></div><div class="outlet-summary"><b>${t('Active until 31 December 2026','31 दिसंबर 2026 तक चालू')}</b><p>${t('Sample subscription. No payment or renewal is connected.','सैंपल सब्सक्रिप्शन। कोई भुगतान या रिन्यूअल जुड़ा नहीं है।')}</p></div></section>`;
+  }
+  const guestUrl = mode => new URL('guest.html?mode='+mode,location.href).href;
+  function online() {
+    return pageHeading(t('Online ordering link','ऑनलाइन ऑर्डर लिंक'),t('A separate link for customers ordering from outside the restaurant.','रेस्टोरेंट के बाहर से ऑर्डर करने वाले ग्राहकों के लिए अलग लिंक।'))+`<section class="card online-link-card"><h2>${t('Customer order link','ग्राहकों का ऑर्डर लिंक')}</h2><p class="admin-note">${t('This optional feature has been enabled by your admin. Table QR ordering remains separate.','यह वैकल्पिक सुविधा आपके एडमिन ने चालू की है। टेबल QR ऑर्डर अलग रहेंगे।')}</p>${state.onlineLinkCreated?`<label class="field">${t('Sample online order link','सैंपल ऑनलाइन ऑर्डर लिंक')}<input id="online-link" class="link-input" readonly value="${esc(guestUrl('online'))}"></label><div class="action-row"><button class="btn primary" data-action="copy-online-link">${t('Copy link','लिंक कॉपी करें')}</button><a class="btn" href="${esc(guestUrl('online'))}" target="_blank" rel="noopener">${icon('eye')}${t('Open customer preview','ग्राहक का पेज देखें')}</a></div>`:`<button class="btn primary create-link-button" data-action="create-online-link">${icon('online')}${t('Create online order link','ऑनलाइन ऑर्डर लिंक बनाएँ')}</button>`}<div class="sample-explainer">${t('Preview only: this link shows a sample menu and checkout. It does not send real orders. This private preview requires access through your ChatGPT account.','सिर्फ़ प्रीव्यू: इस लिंक पर सैंपल मेन्यू और चेकआउट है। इससे असली ऑर्डर नहीं जाते। इस निजी प्रीव्यू के लिए आपके ChatGPT अकाउंट का एक्सेस चाहिए।')}</div></section><section class="card online-link-card"><h2>${t('Online orders in your queue','आपकी सूची में ऑनलाइन ऑर्डर')}</h2><p class="admin-note">${t('Try a sample online order to see the separate filter in Orders.','एक सैंपल ऑनलाइन ऑर्डर डालकर ऑर्डर पेज का अलग फ़िल्टर देखें।')}</p><button class="btn soft create-link-button" data-action="sample-online-order">${icon('plus')}${t('Add a sample online order','सैंपल ऑनलाइन ऑर्डर जोड़ें')}</button></section>`;
+  }
+  function copyOnlineLink() {
+    const field=document.querySelector('#online-link');
+    if(!field)return;
+    const fallback=()=>{field.focus();field.select();toast(t('Select and copy the link from the field.','दिए गए बॉक्स से लिंक चुनकर कॉपी करें।'));};
+    if(!navigator.clipboard?.writeText){fallback();return;}
+    navigator.clipboard.writeText(field.value).then(()=>toast(t('Sample link copied.','सैंपल लिंक कॉपी हो गया।'))).catch(fallback);
+  }
+  function downloadQR() {
+    const svg=LocalQR.svg(guestUrl('menu'),true);
+    modal(t('Menu QR · Sample','मेन्यू QR · सैंपल'),`<div class="qr-preview">${svg}</div><p class="dialog-copy">${t('This QR opens the sample guest menu. Your restaurant’s real QR codes are unchanged.','यह QR सैंपल गेस्ट मेन्यू खोलता है। आपके असली रेस्टोरेंट के QR नहीं बदले हैं।')}</p><p class="admin-note">${t('The hosted preview requires your ChatGPT account.','होस्ट किए गए प्रीव्यू के लिए आपके ChatGPT अकाउंट का एक्सेस चाहिए।')}</p>`);
+    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    const a=document.createElement('a');a.href=url;a.download='gulmohar-sample-menu-qr.svg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   function posters() {
-    return pageHeading(t('Good food deserves a little buzz.','अच्छे खाने की बात फैलाएँ।'),t('An example of an optional tool, added only when you need it.','एक अतिरिक्त सुविधा, जो ज़रूरत पर ही दिखाई देती है।'))+`<section class="service-card"><div class="eyebrow">Gulmohar Kitchen</div><h2>${t('Good food.<br>Great company.','स्वादिष्ट खाना।<br>अपनों का साथ।')}</h2><p>${t('Freshly made. Happily served.','ताज़ा खाना। दिल से परोसा।')}</p><button class="btn light" data-action="download-poster">${icon('download')}${t('Download sample poster','सैंपल पोस्टर डाउनलोड करें')}</button><div class="hero-art">${icon('leaf')}</div></section>`;
+    return pageHeading(t('Party posters','पार्टी पोस्टर'),t('An optional tool enabled by your admin.','आपके एडमिन द्वारा चालू की गई वैकल्पिक सुविधा।'))+`<section class="service-card"><div class="eyebrow">Gulmohar Kitchen</div><h2>${t('A party worth<br>getting together for.','मिलकर मनाएँ<br>खास पल।')}</h2><p>${t('Celebrate with your people at Gulmohar Kitchen.','गुलमोहर किचन में अपनों के साथ जश्न मनाएँ।')}</p><button class="btn light" data-action="download-poster">${icon('download')}${t('Download party poster','पार्टी पोस्टर डाउनलोड करें')}</button><div class="hero-art">${icon('leaf')}</div></section>`;
   }
   function outlets() {
     return pageHeading(t('Your places, together.','आपकी सभी शाखाएँ।'),t('An example outlet list. This sample contains one restaurant.','उदाहरण की सूची। इस सैंपल में एक रेस्टोरेंट है।'))+`<section class="card"><div class="row"><div class="avatar">GK</div><div><h3>Gulmohar Kitchen</h3><p class="admin-note">${t('Main location · Sample restaurant','मुख्य शाखा · सैंपल रेस्टोरेंट')}</p></div></div><button class="btn primary" data-page="home">${t('Open dashboard','डैशबोर्ड खोलें')}</button></section>`;
@@ -161,16 +191,16 @@
         ['counter','store',t('Café / takeaway','कैफ़े / टेकअवे'),t('Menu, orders and simple tokens.','मेन्यू, ऑर्डर और आसान टोकन।')],
         ['dinein','tables',t('Dine-in restaurant','टेबल सर्विस'),t('Orders, tables and running bills.','ऑर्डर, टेबल और खुले बिल।')],
       ].map(([key,ico,title,description])=>`<button class="preset ${activePreset===key?'active':''}" data-preset="${key}" aria-pressed="${activePreset===key}">${icon(ico)}<b>${title}</b><p>${description}</p></button>`).join('')}</div></section>
-      <section class="card"><div class="eyebrow muted">${t('Step 02 · Make it their own','दूसरा कदम · ज़रूरत के हिसाब से बदलें')}</div><h2 class="admin-section-title">${t('Only switch on what’s useful.','सिर्फ़ काम की सुविधाएँ चालू करें।')}</h2><div class="feature-list"><div class="feature-row"><span class="quick-icon">${icon('menu')}</span><div class="order-info"><b>${t('Menu management','मेन्यू मैनेजमेंट')}</b><p>${t('Dishes, prices and availability.','डिश, कीमत और उपलब्धता।')}</p></div><span class="always-on">${t('Always included','हमेशा शामिल')}</span></div>${features().map(f=>`<div class="feature-row"><span class="quick-icon">${icon(f.icon)}</span><div class="order-info"><b>${f.name}</b><p>${f.description}</p></div><button class="toggle" data-feature="${f.key}" role="switch" aria-checked="${state.features[f.key]}" aria-label="${f.name}"><span class="switch-track"></span></button></div>`).join('')}</div><p class="admin-note">${t('Changes apply immediately to this sample. Turning a tool off keeps the sample orders and menu intact. Refreshing the page resets everything.','बदलाव इस सैंपल में तुरंत दिखेंगे। सुविधा बंद करने पर ऑर्डर और मेन्यू नहीं मिटते। पेज रीफ़्रेश करने पर सैंपल रीसेट होगा।')}</p></section></div>
-      <aside class="card admin-preview"><div class="eyebrow muted">${t('Owner’s view','मालिक का पैनल')}</div><h2 class="admin-section-title">${t('Less on the screen.<br>More room to work.','स्क्रीन पर कम भीड़।<br>काम करना आसान।')}</h2><p>${t('Here’s the navigation this owner will see. Extra tools stay inside More.','मालिक को ये विकल्प दिखेंगे। अतिरिक्त सुविधाएँ “और” में रहेंगी।')}</p><div class="preview-nav">${navItems().map(p=>`<div>${icon(p)}${pageName(p)}</div>`).join('')}${features().filter(f=>['reports','posters','outlets'].includes(f.key)&&state.features[f.key]).map(f=>`<div>${icon(f.icon)}${f.name}</div>`).join('')}</div><button class="btn primary" data-view="owner">${t('Try the owner’s dashboard','मालिक का पैनल देखें')}</button><div class="permission-note">${icon('shield')}<span>${t('Proposed team access: assigned restaurants and allowed tools. Pricing and payments remain with the Super Admin. This sample does not create real permissions.','प्रस्तावित टीम एक्सेस: असाइन किए गए रेस्टोरेंट और अनुमत सुविधाएँ। कीमत और भुगतान सुपर एडमिन के पास। यह सैंपल असली परमिशन नहीं बनाता।')}</span></div></aside></div>`;
+      <section class="card"><div class="eyebrow muted">${t('Step 02 · Make it their own','दूसरा कदम · ज़रूरत के हिसाब से बदलें')}</div><h2 class="admin-section-title">${t('Only switch on what’s useful.','सिर्फ़ काम की सुविधाएँ चालू करें।')}</h2><div class="feature-list"><div class="feature-row"><span class="quick-icon">${icon('menu')}</span><div class="order-info"><b>${t('Menu management','मेन्यू मैनेजमेंट')}</b><p>${t('Dishes, prices and availability.','डिश, कीमत और उपलब्धता।')}</p></div><span class="always-on">${t('Always included','हमेशा शामिल')}</span></div>${features().filter(f=>!f.optional).map(f=>`<div class="feature-row"><span class="quick-icon">${icon(f.icon)}</span><div class="order-info"><b>${f.name}</b><p>${f.description}</p></div><button class="toggle" data-feature="${f.key}" role="switch" aria-checked="${state.features[f.key]}" aria-label="${f.name}"><span class="switch-track"></span></button></div>`).join('')}</div><div class="optional-features"><h3>${t('Optional extras','वैकल्पिक सुविधाएँ')}</h3><p>${t('Off by default. Enable only when this restaurant asks for them.','शुरू में बंद। रेस्टोरेंट को चाहिए तभी चालू करें।')}</p>${features().filter(f=>f.optional).map(f=>`<div class="feature-row"><span class="quick-icon">${icon(f.icon)}</span><div class="order-info"><b>${f.name}</b><p>${f.description}</p></div><button class="toggle" data-feature="${f.key}" role="switch" aria-checked="${state.features[f.key]}" aria-label="${f.name}"><span class="switch-track"></span></button></div>`).join('')}</div><p class="admin-note">${t('Changes apply immediately to this sample. Turning a tool off keeps the sample orders and menu intact. Refreshing the page resets everything.','बदलाव इस सैंपल में तुरंत दिखेंगे। सुविधा बंद करने पर ऑर्डर और मेन्यू नहीं मिटते। पेज रीफ़्रेश करने पर सैंपल रीसेट होगा।')}</p></section></div>
+      <aside class="card admin-preview"><div class="eyebrow muted">${t('Owner’s view','मालिक का पैनल')}</div><h2 class="admin-section-title">${t('Less on the screen.<br>More room to work.','स्क्रीन पर कम भीड़।<br>काम करना आसान।')}</h2><p>${t('Only enabled tools appear in the sidebar. Mobile users can find extras in Settings.','साइडबार में सिर्फ़ चालू सुविधाएँ दिखेंगी। मोबाइल पर अतिरिक्त सुविधाएँ सेटिंग्स में हैं।')}</p><div class="preview-nav">${navItems().map(p=>`<div>${icon(p)}${pageName(p)}</div>`).join('')}</div><button class="btn primary" data-view="owner">${t('Try the owner’s dashboard','मालिक का पैनल देखें')}</button><div class="permission-note">${icon('shield')}<span>${t('Proposed team access: assigned restaurants and allowed tools. Pricing and payments remain with the Super Admin. This sample does not create real permissions.','प्रस्तावित टीम एक्सेस: असाइन किए गए रेस्टोरेंट और अनुमत सुविधाएँ। कीमत और भुगतान सुपर एडमिन के पास। यह सैंपल असली परमिशन नहीं बनाता।')}</span></div></aside></div>`;
   }
   function render() {
     if (!allowed(state.page)) state.page='home';
     document.documentElement.lang=state.language;
-    const pages={home,orders,menu,tables,more,reports,posters,outlets};
+    const pages={home,orders,menu,tables,more,reports,posters,online,outlets,billing};
     root.innerHTML=`<div class="preview-bar"><div class="preview-label"><span class="dot"></span><b>DESIGN PREVIEW</b><span>${t('Sample data · No live account connected','सैंपल डेटा · कोई असली अकाउंट जुड़ा नहीं है')}</span></div><div class="preview-controls"><div class="segmented" aria-label="${t('Preview mode','प्रीव्यू मोड')}"><button data-view="owner" class="${state.view==='owner'?'active':''}" aria-pressed="${state.view==='owner'}">${t('Restaurant view','रेस्टोरेंट का पैनल')}</button><button data-view="admin" class="${state.view==='admin'?'active':''}" aria-pressed="${state.view==='admin'}">${t('Admin controls','एडमिन कंट्रोल')}</button></div><button class="reset" data-action="reset">${icon('reset')}${t('Reset','रीसेट')}</button></div></div>
       <div class="shell"><aside class="sidebar"><div class="brand"><div class="brand-mark" aria-hidden="true">✳</div><div class="brand-name">TableBloom<small>RESTAURANT STUDIO</small></div></div><div class="restaurant-card"><div class="avatar">GK</div><div><b>Gulmohar Kitchen</b><small>${t('Your sample restaurant','आपका सैंपल रेस्टोरेंट')}</small></div></div><div><p class="nav-label">${state.view==='admin'?t('WORKSPACE','वर्कस्पेस'):t('YOUR EVERYDAY','रोज़ का काम')}</p>${state.view==='owner'?nav():`<nav class="side-nav" aria-label="${t('Admin navigation','एडमिन नेविगेशन')}"><button class="nav-button active" data-view="admin" aria-current="page">${icon('settings')}${t('Restaurant setup','रेस्टोरेंट सेटअप')}</button><button class="nav-button" data-view="owner">${icon('eye')}${t('Preview dashboard','पैनल देखें')}</button></nav>`}</div><div class="sidebar-bottom"><div class="help-card">${icon('help')}<h3>${t('A little help?','कुछ मदद चाहिए?')}</h3><p>${t('Your admin is just a<br>conversation away.','आपका एडमिन<br>मदद के लिए मौजूद है।')}</p><button data-action="help">${t('Get in touch','संपर्क करें')} </button></div><div class="profile"><div class="avatar">${state.view==='admin'?'RS':'AS'}</div><div><b>${state.view==='admin'?'Ravi Sharma':'Amit Sharma'}</b><small>${state.view==='admin'?t('Onboarding admin · Sample','ऑनबोर्डिंग एडमिन · सैंपल'):t('Restaurant owner','रेस्टोरेंट मालिक')}</small></div></div></div></aside>
-      <main class="main" id="main" tabindex="-1"><header class="topbar"><div class="breadcrumb">${icon('store')}<span>Gulmohar Kitchen</span><span class="crumb-divider">/</span><b class="crumb-page">${state.view==='admin'?t('Setup','सेटअप'):pageName(state.page)}</b></div><div class="topbar-actions">${state.view==='owner'&&state.features.orders?`<button class="status-button ${state.accepting?'':'paused'}" data-action="accepting" role="switch" aria-checked="${state.accepting}" aria-label="${t('Accept new orders','नए ऑर्डर लेना')}"><span class="status-dot"></span>${state.accepting?t('Taking orders','ऑर्डर चालू'):t('Orders paused','ऑर्डर बंद')}${icon('down')}</button>`:''}<button class="language" data-action="language" aria-label="${t('Switch to Hindi','अंग्रेज़ी में बदलें')}">${t('हिंदी','English')}</button></div></header>
+      <main class="main" id="main" tabindex="-1">
       ${state.view==='admin'?admin():pages[state.page]()}<footer class="footer"><span><span class="flower">✳</span> ${t('A little simpler. A little calmer.','थोड़ा आसान। थोड़ा सुकून।')}</span><span>${t('TableBloom concept · Everything here is sample data','TableBloom कॉन्सेप्ट · यहाँ सब सैंपल डेटा है')}</span></footer></main></div>${state.view==='owner'?nav(true):''}`;
   }
   function toast(message) {
@@ -208,7 +238,7 @@
   }
   function downloadPoster() {
     if(!state.features.posters)return;
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#244d3b"/><rect x="40" y="40" width="1000" height="1270" rx="30" fill="none" stroke="#b5c59d"/><circle cx="540" cy="420" r="170" fill="none" stroke="#adc69b"/><circle cx="540" cy="420" r="140" fill="none" stroke="#adc69b"/><text x="540" y="470" font-family="Georgia,serif" font-size="130" fill="#e7edc8" text-anchor="middle">G</text><g fill="#e7edc8" text-anchor="middle" font-family="Arial,sans-serif"><text x="540" y="160" font-size="24" letter-spacing="7">GULMOHAR KITCHEN</text><text x="540" y="750" font-size="85">Good food.</text><text x="540" y="855" font-size="85">Great company.</text><text x="540" y="960" font-size="26">Freshly made. Happily served.</text><text x="540" y="1200" font-size="18" letter-spacing="3">TABLEBLOOM · SAMPLE POSTER</text></g></svg>`;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><rect width="1080" height="1350" fill="#244d3b"/><rect x="40" y="40" width="1000" height="1270" rx="30" fill="none" stroke="#b5c59d"/><circle cx="540" cy="420" r="170" fill="none" stroke="#adc69b"/><circle cx="540" cy="420" r="140" fill="none" stroke="#adc69b"/><text x="540" y="470" font-family="Georgia,serif" font-size="130" fill="#e7edc8" text-anchor="middle">G</text><g fill="#e7edc8" text-anchor="middle" font-family="Arial,sans-serif"><text x="540" y="160" font-size="24" letter-spacing="7">GULMOHAR KITCHEN</text><text x="540" y="750" font-size="85">Let’s celebrate.</text><text x="540" y="855" font-size="85">Together.</text><text x="540" y="960" font-size="26">Your next party at Gulmohar Kitchen.</text><text x="540" y="1200" font-size="18" letter-spacing="3">TABLEBLOOM · SAMPLE PARTY POSTER</text></g></svg>`;
     const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
     const a=document.createElement('a');a.href=url;a.download='gulmohar-sample-poster.svg';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     toast(t('Sample poster downloaded.','सैंपल पोस्टर डाउनलोड हो गया।'));
@@ -241,10 +271,12 @@
     }
     if(b.dataset.feature){
       const key=b.dataset.feature;state.features[key]=!state.features[key];
-      if(key==='orders'&&!state.features.orders)state.features.tables=false;
-      if(key==='tables'&&state.features.tables)state.features.orders=true;
+      if(key==='orders'&&!state.features.orders){state.features.tables=false;state.features.online=false;state.channel='all';}
+      if((key==='tables'||key==='online')&&state.features[key])state.features.orders=true;
+      if(key==='online'&&!state.features.online){state.channel='all';state.onlineLinkCreated=false;}
       redrawKeepingFocus('data-feature',key);toast(t('Sample features updated.','सैंपल सुविधाएँ अपडेट हो गईं।'));return;
     }
+    if(b.dataset.channel){if(!state.features.online)return;state.channel=b.dataset.channel;redrawKeepingFocus('data-channel',state.channel);return;}
     if(b.dataset.filter){state.filter=b.dataset.filter;redrawKeepingFocus('data-filter',state.filter);return;}
     const action=b.dataset.action,value=b.dataset.value;
     if(action==='navigate'){navigate(value);return;}
@@ -276,6 +308,14 @@
       orders.forEach(o=>o.paid=true);closeModal();render();toast(t('Sample bill paid. Table is available.','सैंपल बिल का भुगतान हो गया। टेबल अब खाली है।'));return;
     }
     if(action==='download-poster'){downloadPoster();return;}
+    if(action==='download-qr'){downloadQR();return;}
+    if(action==='create-online-link'&&state.features.online){state.onlineLinkCreated=true;render();document.querySelector('#online-link')?.focus();return;}
+    if(action==='copy-online-link'&&state.features.online){copyOnlineLink();return;}
+    if(action==='sample-online-order'&&state.features.online){
+      const dish=state.menu.find(d=>d.available);if(!dish){toast(t('Make a dish available first.','पहले कोई डिश उपलब्ध करें।'));return;}
+      state.orders.unshift({id:Math.max(...state.orders.map(o=>o.id))+1,table:0,status:'new',channel:'online',age:0,paid:false,items:[{dish:dish.id,qty:1}]});
+      state.channel='online';state.filter='all';navigate('orders');toast(t('Sample online order added.','सैंपल ऑनलाइन ऑर्डर जुड़ गया।'));return;
+    }
     if(['help','subscription','restaurant-details'].includes(action))info(action);
   });
   document.addEventListener('input',event=>{
