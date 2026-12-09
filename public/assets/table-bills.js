@@ -215,12 +215,29 @@ function showOrderConfirmation(res,d){
 }
 
 // ---- One order's bill (from its token), from the order card or the new-order prompt ----
-async function openOrderBill(id,autoPrint=false){
+// Paid / unpaid status for a bill opened from an order card. Paying serves the ready orders and closes the table bill.
+function payRowHtml(pay){
+ if(!pay)return '';
+ return `<div class="row wrap mt10 no-print" data-pay-row><span class="badge ${pay.paid?'status-served':'status-accepted'}">${pay.paid?'✓ Paid':'Unpaid'}</span>${!pay.paid&&pay.canPay?'<button class="btn mini" id="ob-paid" type="button">💰 Mark as Paid</button>':''}</div>`;
+}
+function wirePay(wrap,pay){
+ const btn=wrap.querySelector('#ob-paid');if(!btn||!pay)return;
+ btn.onclick=()=>run(async()=>{
+  if(!confirm('Payment received? This marks the orders served and closes the bill.'))return;
+  btn.disabled=true;
+  try{for(const id of pay.readyIds)await api('owner/order/status','POST',{id,status:'served'});if(pay.session)await api('owner/table/close','POST',{id:pay.session});}
+  finally{btn.disabled=false}
+  pay.paid=true;wrap.querySelector('[data-pay-row]').outerHTML=payRowHtml(pay);toast('✓ Payment recorded, bill closed');
+  if(S.ownerTab==='orders')ownerOrders().catch(e=>console.warn(e));
+ });
+}
+async function openOrderBill(id,autoPrint=false,pay=null){
  const {bill}=await api('owner/order/bill','GET',{id});
  const wrap=document.createElement('div');wrap.className='modal-wrap';
  wrap.innerHTML=`<div class="modal" style="max-width:460px;max-height:92vh;overflow:auto" role="dialog" aria-modal="true" aria-label="Order bill">
   <div class="row between"><h2 class="serif">Token #${esc(bill.token_no)} bill</h2><button class="icon-btn" id="ob-close" type="button" aria-label="Close">×</button></div>
   <div class="row wrap mt10 bill-toolbar no-print"><label class="field bill-paper-select"><span>Paper</span><select id="ob-paper" class="input">${opts([['thermal','Thermal 80mm'],['a4','A4 page']],S.billPaper||'thermal')}</select></label><button class="btn" id="ob-print" type="button">🖨 Print bill</button><button class="btn gold-btn" id="ob-mark-ready" type="button">✓ Print & Mark Ready</button></div>
+  ${payRowHtml(pay)}
   <div class="bill-wrap mt10">${billHtml(bill)}</div>
  </div>`;
  document.body.append(wrap);
@@ -229,10 +246,11 @@ async function openOrderBill(id,autoPrint=false){
  wrap.onclick=e=>{if(e.target===wrap)close()};
  wrap.querySelector('#ob-paper').onchange=e=>{S.billPaper=e.target.value};
  wrap.querySelector('#ob-print').onclick=()=>printBill();
+ wirePay(wrap,pay);
  wrap.querySelector('#ob-mark-ready').onclick=()=>run(async()=>{printBill();await api('owner/order/status','POST',{id:id,status:'ready'});toast('✓ Marked ready & printed');close()});
  if(autoPrint)setTimeout(printBill,150);
 }
-async function openTableOrdersBill(ids){
+async function openTableOrdersBill(ids,pay=null){
  const wrap=document.createElement('div');wrap.className='modal-wrap';
  wrap.innerHTML=`<div class="modal" style="max-width:460px;max-height:92vh;overflow:auto" role="dialog" aria-modal="true" aria-label="Combined bill"><div class="row between"><h2 class="serif">Combined bill</h2><button class="icon-btn" id="ob-close" type="button" aria-label="Close">×</button></div><p class="caption" style="padding:0 0 10px">Loading ${ids.length} order${ids.length>1?'s':''}...</p></div>`;
  document.body.append(wrap);
@@ -244,11 +262,12 @@ async function openTableOrdersBill(ids){
   if(!wrap.isConnected)return;
   const combined={...bills[0],lines:[],total:0,subtotal:0,tax:0};
   bills.forEach(b=>{combined.lines.push(...b.lines);combined.total+=Number(b.total);combined.subtotal+=Number(b.subtotal);combined.tax+=Number(b.tax)});
-  const html=`<div class="row wrap mt10 bill-toolbar no-print"><label class="field bill-paper-select"><span>Paper</span><select id="ob-paper" class="input">${opts([['thermal','Thermal 80mm'],['a4','A4 page']],S.billPaper||'thermal')}</select></label><button class="btn" id="ob-print" type="button">🖨 Print bill</button><button class="btn gold-btn" id="ob-mark-ready" type="button">✓ Print & Mark Ready</button></div><div class="bill-wrap mt10">${billHtml(combined)}</div>`;
+  const html=`<div class="row wrap mt10 bill-toolbar no-print"><label class="field bill-paper-select"><span>Paper</span><select id="ob-paper" class="input">${opts([['thermal','Thermal 80mm'],['a4','A4 page']],S.billPaper||'thermal')}</select></label><button class="btn" id="ob-print" type="button">🖨 Print bill</button><button class="btn gold-btn" id="ob-mark-ready" type="button">✓ Print & Mark Ready</button></div>${payRowHtml(pay)}<div class="bill-wrap mt10">${billHtml(combined)}</div>`;
   wrap.querySelector('.modal').innerHTML=`<div class="row between"><h2 class="serif">${ids.length} orders combined</h2><button class="icon-btn" id="ob-close" type="button" aria-label="Close">×</button></div>`+html;
   wrap.querySelector('#ob-close').onclick=close;
   wrap.querySelector('#ob-paper').onchange=e=>{S.billPaper=e.target.value};
   wrap.querySelector('#ob-print').onclick=()=>printBill();
+  wirePay(wrap,pay);
   wrap.querySelector('#ob-mark-ready').onclick=()=>run(async()=>{printBill();await Promise.all(ids.map(id=>api('owner/order/status','POST',{id:id,status:'ready'})));toast('✓ Marked all ready & printed');close()});
  }catch(e){toast('Error loading bills: '+e.message);close()}
 }
