@@ -250,3 +250,23 @@ body:has(.owner-workspace) .modal-wrap{padding:20px}
  .owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{font-size:26px;margin-top:24px}
  .owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{flex:1 1 calc(50% - 10px)}
 }
+
+/* Bigger tap targets for staff on phones and tablets (all owner pages) */
+.owner-workspace .btn{min-height:52px;padding:13px 24px;font-size:15px;border-radius:12px}
+.owner-workspace .btn.mini{min-height:48px;padding:11px 20px;font-size:14.5px;border-radius:12px}
+.owner-workspace .icon-btn{min-width:50px;min-height:50px;font-size:18px}
+.owner-workspace .orders-toolbar{gap:14px 16px}
+.owner-workspace .orders-toolbar .tabs{padding:5px;gap:4px}
+.owner-workspace .orders-toolbar .tabs button{min-height:46px;padding:10px 20px;font-size:14.5px}
+.owner-workspace .orders-toolbar>button.btn{min-height:50px;padding:11px 22px;font-size:14.5px}
+.owner-workspace .order-card .btn{min-height:50px;padding:12px 20px;font-size:14.5px}
+.owner-workspace .group-action .btn{min-height:48px}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{min-height:56px;padding:14px 26px;font-size:15.5px}
+.owner-workspace .order-card .row.wrap{gap:10px}
+@media(max-width:660px){
+ .owner-workspace .btn{min-height:54px}
+ .owner-workspace .orders-toolbar .tabs button{min-height:48px;padding:10px 8px;font-size:14px}
+ .owner-workspace .orders-toolbar>button.btn{min-height:52px}
+ .owner-workspace .order-card .btn{min-height:52px}
+ .owner-workspace .order-card>.row:last-child>.row:last-child .btn{min-height:54px}
+}
