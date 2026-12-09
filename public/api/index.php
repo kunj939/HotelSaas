@@ -363,7 +363,7 @@ try {
   mutation();if($a['role']==='staff')fail('Owner permission required',403);
   $days=(int)(body()['days']??-1);if($days<0||$days>3650)fail('Enter days between 0 and 3650');
   $n=execq('DELETE o FROM orders o LEFT JOIN table_sessions s ON s.id=o.table_session_id WHERE o.restaurant_id=? AND o.status IN ("served","rejected") AND o.created_at<DATE_SUB(NOW(), INTERVAL ? DAY) AND (s.id IS NULL OR s.status="closed")',[$restaurantId,$days]);
-  audit('orders.delete_old',$restaurantId,"older than $days days: $n");respond(['ok'=>true,'deleted'=>$n]);
+  $kept=(int)one('SELECT COUNT(*) AS n FROM orders WHERE restaurant_id=?',[$restaurantId])['n'];audit('orders.delete_old',$restaurantId,"older than $days days: $n");respond(['ok'=>true,'deleted'=>$n,'kept'=>$kept]);
  }
  if($route==='owner/analytics'){
   $month=val($_GET['month']??date('Y-m'),7);if(!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D',$month))fail('Invalid month');
