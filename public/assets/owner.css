@@ -144,6 +144,15 @@
  body:has(.owner-workspace) .modal:not(.bill-paper){padding:22px 18px;border-radius:18px;max-height:90dvh}
 }
 
+/* Settings: flat sections instead of boxes inside boxes. Fields and actions are unchanged. */
+.owner-workspace[data-owner-tab="settings"] .options-group{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:20px 0 0}
+.owner-workspace[data-owner-tab="settings"] .options-group>b{font-size:14px}
+.owner-workspace[data-owner-tab="settings"] .menu-link-box{background:none;border:0;padding:0}
+.owner-workspace[data-owner-tab="settings"] .menu-link-box .eyebrow{display:block;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+.owner-workspace[data-owner-tab="settings"] .menu-link-text{display:block;margin-top:4px;font-size:14px;font-weight:600;color:var(--brand-text);word-break:break-all}
+.owner-workspace[data-owner-tab="settings"] .qr-sheet{display:flex;flex-wrap:wrap;gap:16px}
+.owner-workspace[data-owner-tab="settings"] .qr-card{width:240px;padding:0;border:0;box-shadow:none;background:none}
+
 /* Dialogs used by the owner workspace (bill, menu editor, outlets) */
 body:has(.owner-workspace) .modal:not(.bill-paper){background:#fff;border-radius:18px;padding:28px;box-shadow:0 24px 90px #0d2b2540}
 body:has(.owner-workspace) .modal h2{font-size:26px}
