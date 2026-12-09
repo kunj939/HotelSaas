@@ -345,7 +345,7 @@ try {
  }
  if($route==='owner/order/status'){
   mutation();$b=body();$id=(int)($b['id']??0);$target=val($b['status']??'',20);
-  $allowed=['new'=>['accepted','rejected'],'accepted'=>['preparing','rejected'],'preparing'=>['ready'],'ready'=>['served'],'served'=>[],'rejected'=>[]];
+  $allowed=['new'=>['accepted','rejected'],'accepted'=>['preparing','served','rejected'],'preparing'=>['ready','served'],'ready'=>['served'],'served'=>[],'rejected'=>[]];
   $order=outletOrder($a,$id);if(!$order)fail('Order not found',404);
   if(!in_array($target,$allowed[$order['status']]??[],true))fail('Invalid status change');
   $n=execq('UPDATE orders SET status=? WHERE id=? AND restaurant_id=? AND status=?',[$target,$id,$order['restaurant_id'],$order['status']]);if(!$n)fail('Order changed elsewhere. Refresh and retry.',409);

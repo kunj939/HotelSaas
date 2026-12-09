@@ -163,99 +163,90 @@ body:has(.owner-workspace) .modal-wrap{padding:20px}
 
 @media(prefers-reduced-motion:reduce){.owner-workspace *{animation:none!important;transition:none!important}}
 
-/* ===== Pop style: restaurant name brand, lime nav, and bold Dashboard + Orders pages ===== */
-.owner-workspace{--ink:#10291f;--lime:#c8f169;--peach:#ffcf9e;--lav:#cfd6ff;--forest:#153c30}
+/* ===== Refined look: restaurant-name brand, calm cards, one accent colour ===== */
+.owner-workspace{--ink:#1c3a2f;--brand:#17634d;--forest:#153c30;--line:#e3e9e1;--tint-green:#e4f1e8;--tint-amber:#fbefd2;--tint-blue:#e2ecfb;--card-shadow:0 1px 2px #14322614,0 10px 28px #14322610}
 
 /* Sidebar brand and navigation (all owner pages) */
-.owner-workspace .sidebar-brand .logo{background:var(--lime);color:var(--ink);font-weight:800;font-size:21px;box-shadow:3px 3px 0 #00000040}
-.owner-workspace .sidebar-brand b{display:block;max-width:138px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;letter-spacing:-.02em;font-size:17px!important}
-.owner-workspace .nav-item{border-radius:14px;font-weight:600}
-.owner-workspace .nav-item.active{background:var(--lime);box-shadow:none;color:var(--ink);font-weight:800}
-.owner-workspace .nav-item.active .emoji{filter:none}
-.owner-workspace .nav-item:hover:not(.active){background:#ffffff1c}
-.owner-workspace .mobile-menu button.active{background:var(--lime);color:var(--ink)}
+.owner-workspace .sidebar-brand .logo{background:#e4f1e8;color:var(--forest);font-weight:700;font-size:21px;font-family:var(--font-display)}
+.owner-workspace .sidebar-brand b{display:block;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;letter-spacing:-.01em;font-size:17px!important}
+.owner-workspace .nav-item{border-radius:12px;font-weight:500}
+.owner-workspace .nav-item.active{background:#ffffff1f;box-shadow:inset 3px 0 #e8bf76;color:#fff;font-weight:700}
+.owner-workspace .mobile-menu button.active{background:#e8f2ea;color:#17634d}
 
-/* Shared look for Dashboard and Orders */
-.owner-workspace[data-owner-tab="overview"],.owner-workspace[data-owner-tab="orders"]{
- background:radial-gradient(circle at 94% -6%,#e4f7a6 0,transparent 32%),radial-gradient(circle at -4% 104%,#ffe2bd 0,transparent 30%),#f8f6ec}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar{border-bottom:0;padding-bottom:6px;margin-bottom:26px}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar h1{font-family:var(--font-body);font-weight:800;font-size:clamp(34px,3.6vw,52px);letter-spacing:-.05em;line-height:1.02;color:var(--ink)}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar p{font-size:15px;font-weight:500;color:#4d6a5c}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .outlet-switcher{border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);background:#fff}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .outlet-symbol{background:var(--lime);color:var(--ink)}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .icon-btn{border:2px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink);background:#fff}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-panel{border:2px solid var(--ink);border-radius:24px;box-shadow:6px 6px 0 var(--ink);background:#fff;padding:30px}
-:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .section-head h2{font-weight:800;font-size:22px;letter-spacing:-.035em;color:var(--ink)}
+/* Dashboard and Orders: soft canvas, serif title, white cards */
+.owner-workspace[data-owner-tab="overview"],.owner-workspace[data-owner-tab="orders"]{background:linear-gradient(180deg,#f7f8f3 0,#f3f5ef 100%)}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar h1{font-family:var(--font-display);font-weight:600;font-size:clamp(32px,3vw,42px);letter-spacing:-.03em;line-height:1.15;color:var(--ink)}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-topbar p{color:#62756b}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .outlet-switcher{border:1px solid var(--line);border-radius:14px;box-shadow:var(--card-shadow);background:#fff}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .icon-btn{border:1px solid var(--line);border-radius:12px;box-shadow:var(--card-shadow);background:#fff}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-panel{border:1px solid var(--line);border-radius:20px;box-shadow:var(--card-shadow);background:#fff;padding:28px}
+:is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .section-head h2{font-weight:700;font-size:19px;letter-spacing:-.02em;color:var(--ink)}
 
-/* Dashboard: four colour-blocked stat tiles */
-.owner-workspace[data-owner-tab="overview"] .grid4{gap:22px}
-.owner-workspace[data-owner-tab="overview"] .metric{min-height:184px;padding:26px;border:2px solid var(--ink);border-radius:24px;box-shadow:6px 6px 0 var(--ink);transition:transform .15s,box-shadow .15s;border-top-width:2px}
-.owner-workspace[data-owner-tab="overview"] .metric:hover{transform:translate(-2px,-2px);box-shadow:9px 9px 0 var(--ink)}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(1){background:var(--lime)}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(2){background:var(--peach)}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(3){background:var(--lav)}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4){background:var(--forest)}
-.owner-workspace[data-owner-tab="overview"] .metric .label{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--ink)}
-.owner-workspace[data-owner-tab="overview"] .metric .number{font-family:var(--font-body);font-size:clamp(44px,4.6vw,68px);font-weight:800;letter-spacing:-.06em;line-height:1;color:var(--ink);margin-top:18px}
-.owner-workspace[data-owner-tab="overview"] .metric .caption{color:#2c4a3c;font-weight:600;font-size:12px}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .label{color:#a9d98f}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .label::before{content:"● ";color:var(--lime)}
-.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{color:var(--lime);font-size:clamp(30px,3vw,44px);letter-spacing:-.04em;margin-top:26px}
+/* Dashboard: stat cards with a small icon chip; the last one is the single dark highlight */
+.owner-workspace[data-owner-tab="overview"] .grid4{gap:20px}
+.owner-workspace[data-owner-tab="overview"] .metric{position:relative;min-height:170px;padding:24px;border:1px solid var(--line);border-top-width:1px;border-radius:20px;background:#fff;box-shadow:var(--card-shadow);transition:transform .2s,box-shadow .2s}
+.owner-workspace[data-owner-tab="overview"] .metric:hover{transform:translateY(-3px);box-shadow:0 2px 4px #14322614,0 16px 36px #1432261a}
+.owner-workspace[data-owner-tab="overview"] .metric::before{content:"";position:absolute;top:20px;right:20px;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;font-size:19px}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(1)::before{content:"🧾";background:var(--tint-green)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(2)::before{content:"🔥";background:var(--tint-amber)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(3)::before{content:"💰";background:var(--tint-blue)}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4)::before{content:"✓";background:#ffffff26;color:#e9f6ec;font-weight:700}
+.owner-workspace[data-owner-tab="overview"] .metric .label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#6a7d73}
+.owner-workspace[data-owner-tab="overview"] .metric .number{font-family:var(--font-body);font-size:clamp(40px,3.8vw,54px);font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--ink);margin-top:22px}
+.owner-workspace[data-owner-tab="overview"] .metric .caption{color:#7d8e85;font-size:12px}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4){background:linear-gradient(145deg,#1b6c54,#0f3d30);border-color:#0f3d30}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .label{color:#b7dcc6}
+.owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{color:#fff;font-size:clamp(28px,2.6vw,36px);letter-spacing:-.03em;margin-top:30px}
 
-/* Dashboard: quick action buttons */
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{min-height:52px;padding:12px 22px;border:2px solid var(--ink);border-radius:16px;box-shadow:3px 3px 0 var(--ink);font-size:14px;font-weight:800;color:var(--ink);transition:transform .12s,box-shadow .12s}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink);color:var(--ink)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1){background:var(--forest);color:var(--lime)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1):hover{background:var(--forest);color:var(--lime)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(2){background:var(--lime)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(3){background:var(--lav)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(4){background:var(--peach)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(2):hover{background:var(--lime)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(3):hover{background:var(--lav)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(4):hover{background:var(--peach)}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .soft{background:#fff6cf;border:2px dashed var(--ink);border-radius:18px;padding:22px}
-.owner-workspace[data-owner-tab="overview"] .admin-panel .soft .bold{font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+/* Dashboard: quick actions */
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{min-height:48px;padding:12px 22px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:none;border:1px solid var(--line);background:#fff;color:var(--ink);transition:background .15s,border-color .15s}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:hover{background:#f2f6f2;border-color:#cdd9cf;color:var(--ink)}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1),.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1):hover{background:var(--brand);border-color:var(--brand);color:#fff}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(1):hover{background:#115040}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(4),.owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn:nth-child(4):hover{background:#fbf1d9;border-color:#efdcae;color:#6b4c10}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .soft{background:#f6f8f4;border:1px solid var(--line);border-radius:14px;padding:20px}
+.owner-workspace[data-owner-tab="overview"] .admin-panel .soft .bold{font-size:17px;font-weight:700;color:var(--ink)}
 
 /* Orders: toolbar */
-.owner-workspace[data-owner-tab="orders"] .orders-toolbar{border-bottom:2px dashed #10291f55}
-.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:4px}
-.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs button{color:var(--ink);font-weight:600;border-radius:10px}
-.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs button.active{background:var(--ink);color:var(--lime);box-shadow:none;font-weight:800}
-.owner-workspace[data-owner-tab="orders"] .orders-toolbar>button.btn{background:#fff;border:2px solid var(--ink);border-radius:12px;color:var(--ink);font-weight:700;box-shadow:3px 3px 0 var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .orders-toolbar [aria-pressed="true"]{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar{border-bottom:1px solid var(--line)}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs{background:#eef2ec;border:0;border-radius:12px;padding:4px}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs button{color:#54675c;font-weight:500;border-radius:9px}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar .tabs button.active{background:#fff;color:var(--brand);box-shadow:0 1px 4px #1432261f;font-weight:700}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar>button.btn{background:#fff;border:1px solid var(--line);border-radius:10px;color:#4c6156;font-weight:600;box-shadow:none}
+.owner-workspace[data-owner-tab="orders"] .orders-toolbar [aria-pressed="true"]{background:#e8f2ea;color:var(--brand);border-color:#bcd8c6}
 
-/* Orders: status-coloured cards */
-.owner-workspace[data-owner-tab="orders"] .order-card{--st:#d9dfdb;border:2px solid var(--ink);border-top:12px solid var(--st);border-radius:22px;box-shadow:5px 5px 0 var(--ink);background:#fff;padding:22px;transition:transform .15s,box-shadow .15s}
-.owner-workspace[data-owner-tab="orders"] .order-card:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card[data-status="new"]{--st:#ffb84d}
-.owner-workspace[data-owner-tab="orders"] .order-card[data-status="accepted"]{--st:#7fb6ff}
-.owner-workspace[data-owner-tab="orders"] .order-card[data-status="preparing"]{--st:#c29bff}
-.owner-workspace[data-owner-tab="orders"] .order-card[data-status="ready"]{--st:#6fdc93}
-.owner-workspace[data-owner-tab="orders"] .order-card[data-status="served"]{--st:#c8f169}
-.owner-workspace[data-owner-tab="orders"] .order-card.highlight{background:#fff8e1;box-shadow:5px 5px 0 var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card h3{font-family:var(--font-body);font-size:25px;font-weight:800;letter-spacing:-.04em;color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card .eyebrow{font-weight:800;color:#4d6a5c;letter-spacing:.1em}
-.owner-workspace[data-owner-tab="orders"] .order-card .badge{background:var(--st);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800}
-.owner-workspace[data-owner-tab="orders"] .token-chip{background:var(--lime);color:var(--ink);border:2px solid var(--ink);border-radius:12px;font-weight:800;box-shadow:2px 2px 0 var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-items{border-top:2px dashed #10291f40;border-bottom:2px dashed #10291f40;gap:9px;padding:16px 0}
+/* Orders: cards with a thin status accent */
+.owner-workspace[data-owner-tab="orders"] .order-card{--st:#c3cfc7;border:1px solid var(--line);border-top:4px solid var(--st);border-radius:18px;box-shadow:var(--card-shadow);background:#fff;padding:22px;transition:transform .2s,box-shadow .2s}
+.owner-workspace[data-owner-tab="orders"] .order-card:hover{transform:translateY(-2px);box-shadow:0 2px 4px #14322614,0 14px 32px #14322618}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="new"]{--st:#e8a838}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="accepted"]{--st:#4c8fe0}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="preparing"]{--st:#8e6fd8}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="ready"]{--st:#2fa86a}
+.owner-workspace[data-owner-tab="orders"] .order-card[data-status="served"]{--st:#9bb0a3}
+.owner-workspace[data-owner-tab="orders"] .order-card.highlight{background:#fffdf6}
+.owner-workspace[data-owner-tab="orders"] .order-card h3{font-family:var(--font-body);font-size:21px;font-weight:700;letter-spacing:-.025em;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .eyebrow{font-weight:600;color:#7a8c82;letter-spacing:.08em}
+.owner-workspace[data-owner-tab="orders"] .order-card .badge{background:color-mix(in srgb,var(--st) 16%,#fff);color:color-mix(in srgb,var(--st) 55%,#12281f);border:0;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:700}
+.owner-workspace[data-owner-tab="orders"] .token-chip{background:var(--tint-green);color:var(--brand);border:0;border-radius:10px;font-weight:700;box-shadow:none}
+.owner-workspace[data-owner-tab="orders"] .order-items{border-top:1px solid #edf0eb;border-bottom:1px solid #edf0eb;gap:9px;padding:16px 0}
 .owner-workspace[data-owner-tab="orders"] .order-items p{font-size:14px;color:var(--ink)}
 .owner-workspace[data-owner-tab="orders"] .order-card>.row:last-child{border-top:0;padding-top:12px}
-.owner-workspace[data-owner-tab="orders"] .order-card>.row:last-child>.row:first-child>b{font-size:22px;font-weight:800;letter-spacing:-.04em;color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card .btn{border:2px solid var(--ink);border-radius:12px;box-shadow:2px 2px 0 var(--ink);font-weight:800;background:var(--forest);color:var(--lime);transition:transform .12s,box-shadow .12s}
-.owner-workspace[data-owner-tab="orders"] .order-card .btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink);background:var(--forest);color:var(--lime)}
-.owner-workspace[data-owner-tab="orders"] .order-card .btn.ghost,.owner-workspace[data-owner-tab="orders"] .order-card .btn.outline{background:#fff;color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card .btn.ghost:hover,.owner-workspace[data-owner-tab="orders"] .order-card .btn.outline:hover{background:#fff;color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card .btn.gold-btn,.owner-workspace[data-owner-tab="orders"] .order-card .btn.gold-btn:hover{background:var(--peach);color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .order-card .btn.danger,.owner-workspace[data-owner-tab="orders"] .order-card .btn.danger:hover{background:#ffa699;color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .group-actions{border-top:2px dashed #10291f40}
-.owner-workspace[data-owner-tab="orders"] .group-action .caption{color:var(--ink)}
-.owner-workspace[data-owner-tab="orders"] .empty{border:2px dashed var(--ink);border-radius:22px;background:#fffbe9;color:var(--ink);font-weight:700}
+.owner-workspace[data-owner-tab="orders"] .order-card>.row:last-child>.row:first-child>b{font-size:20px;font-weight:700;letter-spacing:-.03em;color:var(--ink)}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn{border:1px solid var(--brand);border-radius:10px;box-shadow:none;font-weight:600;background:var(--brand);color:#fff;transition:background .15s}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn:hover{background:#115040;color:#fff;transform:none;box-shadow:none}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.ghost,.owner-workspace[data-owner-tab="orders"] .order-card .btn.outline{background:#fff;border-color:var(--line);color:#3d5448}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.ghost:hover,.owner-workspace[data-owner-tab="orders"] .order-card .btn.outline:hover{background:#f2f6f2;color:#3d5448}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.gold-btn,.owner-workspace[data-owner-tab="orders"] .order-card .btn.gold-btn:hover{background:#fbf1d9;border-color:#efdcae;color:#6b4c10}
+.owner-workspace[data-owner-tab="orders"] .order-card .btn.danger,.owner-workspace[data-owner-tab="orders"] .order-card .btn.danger:hover{background:#fdeceb;border-color:#f6cdc9;color:#b3392f}
+.owner-workspace[data-owner-tab="orders"] .group-actions{border-top:1px solid #edf0eb}
+.owner-workspace[data-owner-tab="orders"] .group-action .caption{color:#4c6156}
+.owner-workspace[data-owner-tab="orders"] .empty{border:1px dashed #c9d6cc;border-radius:18px;background:#fafbf8;color:#5c7066;font-weight:500}
 
 @media(max-width:660px){
- :is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-panel{padding:20px;box-shadow:4px 4px 0 var(--ink)}
- .owner-workspace[data-owner-tab="overview"] .metric{min-height:150px;padding:18px;box-shadow:4px 4px 0 var(--ink)}
- .owner-workspace[data-owner-tab="overview"] .metric .number{font-size:40px}
- .owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{font-size:28px;margin-top:22px}
+ :is([data-owner-tab="overview"],[data-owner-tab="orders"]).owner-workspace .admin-panel{padding:20px}
+ .owner-workspace[data-owner-tab="overview"] .metric{min-height:140px;padding:18px}
+ .owner-workspace[data-owner-tab="overview"] .metric::before{top:14px;right:14px;width:34px;height:34px;font-size:16px}
+ .owner-workspace[data-owner-tab="overview"] .metric .number{font-size:36px;margin-top:18px}
+ .owner-workspace[data-owner-tab="overview"] .metric:nth-child(4) .number{font-size:26px;margin-top:24px}
  .owner-workspace[data-owner-tab="overview"] .admin-panel .row.wrap>.btn{flex:1 1 calc(50% - 10px)}
- .owner-workspace[data-owner-tab="orders"] .order-card{box-shadow:4px 4px 0 var(--ink)}
 }
