@@ -233,7 +233,8 @@ async function openOrderBill(id,autoPrint=false){
 }
 
 // ---- New-order watch: any owner tab, every 10 seconds, asks "Print the bill now?" for each new order ----
-// ---- Voice alerts: the browser speaks each new order (Chrome needs one click on the page first; the toggle is that click) ----
+// Bundled voice recordings work without an installed browser speech voice.
+// The owner enables playback with a click; browser speech is a fallback.
 function loadVoicePref(){try{return localStorage.getItem('rq_voice')==='1'}catch(e){return false}}
 function orderVoiceText(o){
  const token=o.token_no?` Token ${o.token_no}.`:'';
@@ -243,39 +244,92 @@ function orderVoiceText(o){
  return `New order placed${kind?`. ${kind}`:''}.${token}`;
 }
 // Three chimes (about 3 seconds) for each batch of new orders. Plays only when sound is enabled on this dashboard.
-function ringNewOrder(){if(!S.sound)return;[0,1100,2200].forEach(t=>setTimeout(()=>{if(typeof chime==='function')chime()},t))}
+function ringNewOrder(){if(!S.sound||(S.voice&&S.voiceReady))return;[0,1100,2200].forEach(t=>setTimeout(()=>{if(typeof chime==='function')chime()},t))}
+const voicePlayback={audio:null,queue:[],busy:false,generation:0,cancel:null};
+function voiceButtonText(){return S.voice&&S.voiceReady?'🗣 Voice on':'🗣 Enable voice'}
+function updateVoiceButton(){const button=document.querySelector('#voice-toggle');if(button){button.textContent=voiceButtonText();button.setAttribute('aria-pressed',String(!!(S.voice&&S.voiceReady)))}}
+function stopVoiceAlerts(){
+ voicePlayback.generation++;voicePlayback.queue=[];voicePlayback.busy=false;
+ voicePlayback.cancel?.();voicePlayback.cancel=null;
+ if(voicePlayback.audio){voicePlayback.audio.pause();voicePlayback.audio.currentTime=0}
+ if('speechSynthesis' in window)speechSynthesis.cancel();
+ S.voiceReady=false;
+}
 function speakText(text){
- if(!('speechSynthesis' in window))return;
- try{
-  const u=new SpeechSynthesisUtterance(text);
-  const voices=speechSynthesis.getVoices();const v=voices.find(x=>/^en[-_]IN/i.test(x.lang))||voices.find(x=>/^en/i.test(x.lang));
-  if(v)u.voice=v;
-  u.lang=v?v.lang:'en-IN';u.rate=0.95;u.volume=1;
-  speechSynthesis.speak(u);
- }catch(e){console.warn(e)}
+ return new Promise(resolve=>{
+  if(!('speechSynthesis' in window))return resolve(false);
+  let timer,settled=false;const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);voicePlayback.cancel=null;resolve(ok)};
+  try{
+   const u=new SpeechSynthesisUtterance(text);
+   const voices=speechSynthesis.getVoices();const v=voices.find(x=>/^en[-_]IN/i.test(x.lang))||voices.find(x=>/^en/i.test(x.lang));
+   if(v)u.voice=v;
+   u.lang=v?v.lang:'en-IN';u.rate=0.95;u.volume=1;
+   u.onend=()=>done(true);u.onerror=()=>done(false);
+   voicePlayback.cancel=()=>{u.onend=u.onerror=null;done(false)};
+   timer=setTimeout(()=>{speechSynthesis.cancel();done(false)},15000);
+   speechSynthesis.speak(u);
+  }catch(e){done(false)}
+ });
 }
-function speakOrder(o){if(S.voice)speakText(orderVoiceText(o))}
+function playVoiceClip(file){
+ return new Promise(resolve=>{
+  let timer,audio,settled=false;const done=result=>{if(settled)return;settled=true;clearTimeout(timer);if(audio){audio.onended=audio.onerror=null;audio.pause()}voicePlayback.cancel=null;resolve(result)};
+  try{
+   audio=voicePlayback.audio||(voicePlayback.audio=new Audio());
+   audio.src=new URL('assets/audio/'+file,document.baseURI).href;audio.volume=1;
+   audio.onended=()=>done('played');audio.onerror=()=>done('failed');
+   voicePlayback.cancel=()=>done('cancelled');
+   timer=setTimeout(()=>done('failed'),15000);
+   const result=audio.play();
+   const ready=()=>{if(!settled){S.voiceReady=true;updateVoiceButton()}};
+   if(result?.then)result.then(ready,e=>done(e.name==='NotAllowedError'?'blocked':'failed'));else ready();
+  }catch(e){done('failed')}
+ });
+}
+async function nextVoiceAlert(){
+ if(voicePlayback.busy||!S.voice||!voicePlayback.queue.length)return;
+ voicePlayback.busy=true;const generation=voicePlayback.generation,entry=voicePlayback.queue.shift();
+ const result=await playVoiceClip(entry.file);
+ if(generation!==voicePlayback.generation)return;
+ let ok=result==='played';
+ if(result==='failed')ok=await speakText(entry.text);
+ if(generation!==voicePlayback.generation)return;
+ voicePlayback.busy=false;
+ if(!ok){voicePlayback.queue=[];S.voiceReady=false;updateVoiceButton();toast('Tap Enable voice to try again. Check that this tab and your device are not muted.');return}
+ S.voiceReady=true;updateVoiceButton();nextVoiceAlert();
+}
+function speakOrder(o){if(S.voice&&S.voiceReady){voicePlayback.queue.push({file:'new-order.wav',text:orderVoiceText(o)});nextVoiceAlert()}}
 function toggleVoice(){
- S.voice=!S.voice;
+ if(S.voice&&S.voiceReady){S.voice=false;stopVoiceAlerts()}
+ else{stopVoiceAlerts();S.voice=true;voicePlayback.queue.push({file:'voice-enabled.wav',text:'Voice alerts are on. You will hear each new order.'});nextVoiceAlert()}
  try{localStorage.setItem('rq_voice',S.voice?'1':'0')}catch(e){}
- if(S.voice)speakText('Voice alerts are on. You will hear each new order.');
- else if('speechSynthesis' in window)speechSynthesis.cancel();
- return S.voice;
+ updateVoiceButton();return S.voice;
 }
-function startOrderWatch(){if(S.voice===undefined)S.voice=loadVoicePref();clearInterval(S.orderWatch);S.watch={outlet:null,previous:new Set(),primed:false};S.orderWatch=setInterval(()=>checkNewOrders().catch(e=>console.warn(e)),10e3)}
+function startOrderWatch(){
+ if(S.voice===undefined)S.voice=loadVoicePref();
+ const key=String(S.actor?.id||S.actor?.email||'')+':'+S.actor?.active_restaurant_id;
+ if(S.watch?.key===key&&S.orderWatch)return;
+ clearInterval(S.orderWatch);const ready=S.voiceReady;stopVoiceAlerts();S.voiceReady=ready;
+ S.watch={key,outlet:S.actor?.active_restaurant_id,previous:new Set(),primed:false,busy:false};
+ checkNewOrders().catch(e=>console.warn(e));
+ S.orderWatch=setInterval(()=>checkNewOrders().catch(e=>console.warn(e)),10e3);
+}
 async function checkNewOrders(){
  if(!S.actor||!['owner','staff'].includes(S.actor.role)||document.visibilityState!=='visible')return;
  const outlet=S.actor.active_restaurant_id,w=S.watch;
- if(!w)return;
+ if(!w||w.busy)return;
  if(w.outlet!==outlet){w.outlet=outlet;w.previous=new Set();w.primed=false}
+ w.busy=true;
+ try{
  const {orders}=await api('owner/orders','GET',{range:'live'});
- if(S.watch!==w||S.actor?.active_restaurant_id!==outlet)return;
+ if(S.watch!==w||!['owner','staff'].includes(S.actor?.role)||S.actor?.active_restaurant_id!==outlet)return;
  const fresh=orders.filter(o=>o.status==='new'&&!w.previous.has(o.id));
  w.previous=new Set(orders.map(o=>o.id));
  // The first check after sign-in only learns what is already open; it never asks about old orders.
  if(!w.primed){w.primed=true;return}
  if(fresh.length)ringNewOrder();
  for(const o of fresh){speakOrder(o);askPrintBill(o)}
+ }finally{w.busy=false}
 }
 const printAskQueue=[];let printAskOpen=false;
 function askPrintBill(o){printAskQueue.push(o);if(!printAskOpen)nextPrintAsk()}
