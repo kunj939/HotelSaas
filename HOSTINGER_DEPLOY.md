@@ -61,7 +61,7 @@ Open `https://menu.yourdomain.com/admin` and sign in. The home page has no Super
 
 ## 5. Add a restaurant
 
-Super Admin → Restaurants → Add Restaurant. Enter the restaurant name, owner email, temporary password (12+ characters), ordering setup (common QR, per-table QR, or counter tokens), table count, monthly subscription fee (₹599 by default). A 7-day trial is created.
+Super Admin → Restaurants → Add Restaurant. Enter the restaurant name, owner email, temporary password (12+ characters), ordering setup (common QR, per-table QR, or counter tokens), table count, monthly subscription fee (₹599 by default). No free trial is given: the restaurant starts as payment due and QR ordering stays paused until the owner pays.
 
 The **Starting menu** field defaults to an empty menu with five editable categories. For Kaku 2.0's account, select **Kaku 2.0 — prepared menu with photos** to add its **194 dishes in 28 categories**, prices, size/portion choices and bundled food photos. This option also fills Kaku's restaurant name if the name field is empty. Other restaurants do not receive Kaku's menu automatically. Restaurant and selected menu creation happen in one transaction. Upload `api/menu_template.php`, `assets/kaku_menu.json` and the complete `assets/photos/` directory along with the updated API and frontend; missing template photos cause Kaku menu creation to fail instead of leaving a partial account. The starter menu itself needs no migration; the other features require the migrations listed above. Existing menus are unchanged.
 

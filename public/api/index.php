@@ -469,7 +469,7 @@ try {
   if(!in_array($template,['none','kaku-v1'],true))fail('Choose a valid starting menu');
   db()->beginTransaction();
   try {
-   execq('INSERT INTO restaurants(slug,name,table_count,monthly_fee,qr_mode,subscription_ends) VALUES(?,?,?,?,?,DATE_ADD(CURDATE(),INTERVAL 7 DAY))',[$slug,$name,$tables,$fee,$mode]);$id=(int)db()->lastInsertId();
+   execq('INSERT INTO restaurants(slug,name,table_count,monthly_fee,qr_mode,subscription_ends) VALUES(?,?,?,?,?,DATE_SUB(CURDATE(),INTERVAL 1 DAY))',[$slug,$name,$tables,$fee,$mode]);$id=(int)db()->lastInsertId();
    execq('INSERT INTO users(restaurant_id,role,full_name,email,password_hash) VALUES(?,?,?,?,?)',[$id,'owner',val($b['owner_name']??$name,120),$email,password_hash($password,PASSWORD_DEFAULT)]);
    execq('INSERT INTO restaurant_access(user_id,restaurant_id) VALUES(?,?)',[(int)db()->lastInsertId(),$id]);
    if($template==='kaku-v1'){

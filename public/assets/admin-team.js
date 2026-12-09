@@ -37,5 +37,5 @@ async function agentOverview(page=S.agentPage||1){
  $('#agent-password').onclick=()=>modalForm('Change my password',`<label class="field"><span>Current password</span><input id="agent-old-password" class="input" type="password" required autocomplete="current-password"></label><label class="field"><span>New password</span><input id="agent-new-password" class="input" type="password" minlength="12" maxlength="72" required autocomplete="new-password"></label>`,async()=>{await api('agent/password','POST',{current_password:$('#agent-old-password').value,new_password:$('#agent-new-password').value});toast('Password updated')});
 }
 function onboardingPriceField(pricing){
- return S.actor?.role==='admin'?'<p class="caption">A 7-day trial is included. Plan pricing is set by the Super Admin.</p>':`<label class="field"><span>Monthly fee (₹)</span><input id="a-fee" type="number" min="0" max="100000" step="0.01" class="input" value="${esc(pricing.default_monthly_fee)}"></label>`;
+ return S.actor?.role==='admin'?'<p class="caption">There is no free trial. The owner pays from the Billing tab to start taking orders. Plan pricing is set by the Super Admin.</p>':`<label class="field"><span>Monthly fee (₹)</span><input id="a-fee" type="number" min="0" max="100000" step="0.01" class="input" value="${esc(pricing.default_monthly_fee)}"></label>`;
 }
