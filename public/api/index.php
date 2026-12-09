@@ -340,7 +340,7 @@ try {
   else fail('Invalid order range');
   // Online orders: those placed through the WhatsApp order link (or entered by staff as WhatsApp orders).
   if(($_GET['channel']??'')==='online')$where.=' AND o.source="whatsapp"';
-  $out=rows("SELECT o.id,o.restaurant_id,r.name AS restaurant_name,o.table_no,o.token_no,o.source,o.status,o.call_count,o.called_at,o.total,o.note,o.customer_name,o.customer_phone,o.delivery_address,o.fulfilment,o.token_day,r.slug AS restaurant_slug,o.created_at,o.updated_at FROM orders o JOIN restaurants r ON r.id=o.restaurant_id WHERE $where ORDER BY o.created_at DESC,o.id DESC LIMIT 250",$p);
+  $out=rows("SELECT o.id,o.restaurant_id,r.name AS restaurant_name,o.table_no,o.table_session_id,o.token_no,o.source,o.status,o.call_count,o.called_at,o.total,o.note,o.customer_name,o.customer_phone,o.delivery_address,o.fulfilment,o.token_day,r.slug AS restaurant_slug,o.created_at,o.updated_at FROM orders o JOIN restaurants r ON r.id=o.restaurant_id WHERE $where ORDER BY o.created_at DESC,o.id DESC LIMIT 250",$p);
   foreach($out as &$o)$o=orderRow($o);respond(['orders'=>$out]);
  }
  if($route==='owner/order/status'){
