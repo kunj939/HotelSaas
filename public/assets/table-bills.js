@@ -231,6 +231,25 @@ async function openOrderBill(id,autoPrint=false){
  wrap.querySelector('#ob-print').onclick=()=>printBill();
  if(autoPrint)setTimeout(printBill,150);
 }
+async function openTableOrdersBill(ids){
+ const wrap=document.createElement('div');wrap.className='modal-wrap';
+ wrap.innerHTML=`<div class="modal" style="max-width:460px;max-height:92vh;overflow:auto" role="dialog" aria-modal="true" aria-label="Combined bill"><div class="row between"><h2 class="serif">Combined bill</h2><button class="icon-btn" id="ob-close" type="button" aria-label="Close">×</button></div><p class="caption" style="padding:0 0 10px">Loading ${ids.length} order${ids.length>1?'s':''}...</p></div>`;
+ document.body.append(wrap);
+ const close=()=>wrap.remove();
+ wrap.querySelector('#ob-close').onclick=close;
+ wrap.onclick=e=>{if(e.target===wrap)close()};
+ try{
+  const bills=await Promise.all(ids.map(id=>api('owner/order/bill','GET',{id}).then(r=>r.bill)));
+  if(!wrap.isConnected)return;
+  const combined={...bills[0],lines:[],total:0,subtotal:0,tax:0};
+  bills.forEach(b=>{combined.lines.push(...b.lines);combined.total+=Number(b.total);combined.subtotal+=Number(b.subtotal);combined.tax+=Number(b.tax)});
+  const html=`<div class="row wrap mt10 bill-toolbar no-print"><label class="field bill-paper-select"><span>Paper</span><select id="ob-paper" class="input">${opts([['thermal','Thermal 80mm'],['a4','A4 page']],S.billPaper||'thermal')}</select></label><button class="btn" id="ob-print" type="button">🖨 Print bill</button></div><div class="bill-wrap mt10">${billHtml(combined)}</div>`;
+  wrap.querySelector('.modal').innerHTML=`<div class="row between"><h2 class="serif">${ids.length} orders combined</h2><button class="icon-btn" id="ob-close" type="button" aria-label="Close">×</button></div>`+html;
+  wrap.querySelector('#ob-close').onclick=close;
+  wrap.querySelector('#ob-paper').onchange=e=>{S.billPaper=e.target.value};
+  wrap.querySelector('#ob-print').onclick=()=>printBill();
+ }catch(e){toast('Error loading bills: '+e.message);close()}
+}
 
 // ---- New-order watch: any owner tab, every 10 seconds, asks "Print the bill now?" for each new order ----
 // Bundled voice recordings work without an installed browser speech voice.
