@@ -32,7 +32,7 @@ If the project is in OneDrive, keep it outside the synced folder: `node_modules`
 |---|---|
 | `API_ORIGIN` | The Render API address |
 | `NEXT_PUBLIC_SITE_URL` | `https://tablebloom.in` |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | Your support email |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | `support@tablebloom.in` (also the default) |
 
 **3. Check:** open `/ready` on the API, send a demo request, then create your admin login from a trusted computer using the database's external address:
 

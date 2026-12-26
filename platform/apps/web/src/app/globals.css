@@ -1,13 +1,17 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: var(--font-jakarta), system-ui, sans-serif;
-  --color-brand: #e94b20;
-  --color-brand-dark: #cc3914;
-  --color-ink: #18191b;
-  --color-muted: #62666d;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+  /* brand is for marks and large type. brand-dark is the same orange, dark enough (5:1) for small text and white labels. */
+  --color-brand: #f4511e;
+  --color-brand-hover: #d94010;
+  --color-brand-dark: #cb3a0c;
+  --color-ink: #171717;
+  --color-muted: #616161;
   --color-soft: #fff7f2;
-  --color-line: #e8e9ec;
+  --color-surface: #f8f9fa;
+  --color-line: #e8e8e8;
   --color-ok: #16865a;
   --color-warn: #8f5a06;
 }
@@ -15,24 +19,37 @@
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: 88px; }
   body { @apply bg-white text-ink antialiased; }
-  h1, h2, h3 { @apply font-bold tracking-tight text-balance; }
+  h1, h2, h3 { @apply font-display font-bold tracking-[-0.025em] text-balance; }
   :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
   button:not(:disabled) { cursor: pointer; }
 }
 
 @layer components {
-  .wrap { @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8; }
-  .band { @apply py-16 md:py-24; }
-  .h1 { @apply text-4xl leading-[1.08] sm:text-5xl lg:text-[3.4rem]; }
-  .h2 { @apply text-3xl leading-tight md:text-[2.5rem]; }
+  .wrap { @apply mx-auto w-full max-w-[1320px] px-5 sm:px-8; }
+  .band { @apply py-18 md:py-28; }
+  .hero-title { font-size: clamp(2.5rem, 1.45rem + 4.2vw, 4.25rem); @apply leading-[1.04] font-extrabold tracking-[-0.045em]; }
+  .h1 { font-size: clamp(2.5rem, 1.9rem + 2.4vw, 3.75rem); @apply leading-[1.08] font-extrabold tracking-[-0.035em]; }
+  .h2 { font-size: clamp(2rem, 1.6rem + 1.7vw, 3rem); @apply leading-[1.12] font-extrabold tracking-[-0.035em]; }
   .lead { @apply max-w-[60ch] text-lg leading-relaxed text-muted; }
-  /* White on #E94B20 is 3.8:1, which passes only for large bold text; the darker tone passes everywhere. */
-  .btn { @apply inline-flex min-h-12 items-center justify-center rounded-lg bg-brand-dark px-6 font-semibold text-white transition-colors hover:bg-[#a92d0d] disabled:opacity-60; }
-  .btn-line { @apply inline-flex min-h-12 items-center justify-center rounded-lg border border-ink/25 bg-white px-6 font-semibold text-ink transition-colors hover:border-ink; }
+  /* Sections far below the fold are laid out only when they come near the screen. */
+  .later { content-visibility: auto; contain-intrinsic-size: auto 1000px; }
+  .btn { @apply inline-flex min-h-13 items-center justify-center gap-2 rounded-[10px] bg-brand-dark px-6 font-semibold text-white transition duration-200 hover:bg-[#a92d0d] active:scale-[.98] disabled:opacity-60; }
+  .btn-line { @apply inline-flex min-h-13 items-center justify-center gap-2 rounded-[10px] border border-ink/20 bg-white px-6 font-semibold text-ink transition duration-200 hover:border-ink active:scale-[.98]; }
   .btn-sm { @apply inline-flex min-h-11 items-center justify-center rounded-md bg-brand-dark px-4 text-sm font-semibold text-white transition-colors hover:bg-[#a92d0d] disabled:bg-line disabled:text-muted; }
   .btn-sm-line { @apply inline-flex min-h-11 items-center justify-center rounded-md border border-ink/25 bg-white px-4 text-sm font-semibold transition-colors hover:border-ink; }
   .field { @apply min-h-12 w-full rounded-lg border border-[#8b9098] bg-white px-3.5 text-base aria-invalid:border-[#b42318]; }
   .link { @apply font-semibold text-brand-dark underline-offset-4 hover:underline; }
+}
+
+@utility enter { animation: enter 420ms cubic-bezier(.2,.7,.2,1) both; }
+@utility print-out { animation: print-out 900ms cubic-bezier(.3,.6,.3,1) both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes print-out { from { transform: translateY(100%); } }
+/* FAQ and plan lists open smoothly where the browser supports it, and simply open where it does not. */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details.smooth::details-content { height: 0; overflow: clip; transition: height 280ms ease, content-visibility 280ms allow-discrete; }
+  details.smooth[open]::details-content { height: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

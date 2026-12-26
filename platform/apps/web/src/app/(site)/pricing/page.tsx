@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { DemoBand, Faq, PlanCards } from '@/components/ui';
+import Link from 'next/link';
+import { DemoBand, Faq, PlanCards, PlanTable } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Pricing', description: 'TableBloom plans start at ₹999 per month per outlet. See what each plan includes and what costs extra.', alternates: { canonical: '/pricing' } };
 
@@ -13,16 +14,23 @@ const EXTRAS: [string, string][] = [
 export default function Pricing() {
   return (
     <>
-      <section className="wrap pt-14 pb-20 md:pt-20">
-        <h1 className="h1">One price per outlet</h1>
-        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Features under “Coming later” are not available yet.</p>
+      <section className="wrap pt-12 pb-18 md:pt-18 md:pb-24">
+        <h1 className="h1">One price per outlet.</h1>
+        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Paying for a year costs twelve times the monthly price.</p>
+        <h2 className="sr-only">Plans</h2>
         <PlanCards />
       </section>
-      <section className="bg-soft"><div className="wrap grid gap-10 py-16 lg:grid-cols-[1fr_2fr]">
-        <h2 className="h2">What costs extra</h2>
-        <dl className="grid gap-8 sm:grid-cols-2">{EXTRAS.map(([k, v]) => <div key={k}><dt className="text-lg font-bold">{k}</dt><dd className="mt-1 text-muted">{v}</dd></div>)}</dl>
+      <section className="border-y border-line bg-surface"><div className="wrap grid gap-10 py-16 md:py-20 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
+        <h2 className="h2">What costs extra.</h2>
+        <dl className="grid gap-x-12 gap-y-8 sm:grid-cols-2">{EXTRAS.map(([k, v]) => <div key={k}><dt className="font-display text-xl font-bold">{k}</dt><dd className="mt-1.5 leading-relaxed text-muted">{v}</dd></div>)}</dl>
       </div></section>
-      <section className="wrap grid gap-10 py-20 lg:grid-cols-[1fr_2fr]"><h2 className="h2">Questions</h2><Faq /></section>
+      <section className="band wrap">
+        <h2 className="h2">Compare every feature.</h2>
+        <p className="lead mt-4 mb-8">“Later” means it is planned and not available yet.</p>
+        <PlanTable />
+        <div className="sticky bottom-0 -mx-5 mt-6 border-t border-line bg-white px-5 py-3 sm:hidden"><Link href="/demo" className="btn w-full">Book a free demo</Link></div>
+      </section>
+      <section className="wrap grid gap-10 pb-18 md:pb-28 lg:grid-cols-[1fr_1.7fr] lg:gap-16"><h2 className="h2">Questions owners ask.</h2><Faq /></section>
       <DemoBand />
     </>
   );

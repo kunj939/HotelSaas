@@ -4,6 +4,7 @@ const api = (process.env.API_ORIGIN ?? (process.env.NODE_ENV === 'production' ? 
 
 const config: NextConfig = {
   poweredByHeader: false,
+  images: { formats: ['image/avif', 'image/webp'] },
   transpilePackages: ['@tablebloom/shared'],
   async rewrites() {
     return {

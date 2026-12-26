@@ -34,10 +34,16 @@ Read this first when resuming. Last updated 2026-12-26.
 |---|---|
 | API tests on real PostgreSQL | 51 of 51 pass |
 | Website logic | 6 of 6 pass |
-| Browser checks in Chrome | 16 of 16 pass |
+| Browser checks in Chrome | 25 of 25 pass |
 | Type check and builds | Pass |
 
-Not measured: page speed, load, screen-reader use, Safari and Firefox.
+| Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |
+
+Lighthouse ran against a local build, so the live site may score differently. Not measured: load, screen-reader use, Safari and Firefox.
+
+## Website redesign
+
+On the local branch `redesign`, not pushed or deployed. It changes the public website, the shared fonts and colours, and the browser tests. The API, database, prices and addresses are unchanged. Colours and type live in `apps/web/src/app/globals.css`; the sample order in the hero and the sandbox share `src/lib/sim.ts`. Photo sources are in `MEDIA.md`.
 
 ## Database migrations
 
@@ -54,7 +60,7 @@ Also missing: restaurants signing up by themselves, "forgot password" by email, 
 
 ## Decisions waiting for the owner
 
-1. Support email and phone for the website.
+1. Support phone for the website. The email is set: support@tablebloom.in.
 2. Legal review of the draft privacy policy and terms; accountant's review of GST, the bill format, points as a discount, and offline numbers (a bill printed offline shows a temporary number and gets its final one later).
 3. Approval to push the code and deploy a demo to Render and Vercel.
 

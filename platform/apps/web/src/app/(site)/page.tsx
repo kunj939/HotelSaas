@@ -1,89 +1,67 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { formatPaise, MIN_MONTHLY_PAISE } from '@tablebloom/shared';
-import { HeroDemo } from '@/components/HeroDemo';
+import { HeroStage, PlayLink } from '@/components/Hero';
+import { OwnerView } from '@/components/OwnerView';
 import { Sandbox } from '@/components/Sandbox';
-import { DemoBand, Faq, PlanCards } from '@/components/ui';
-import { SOLUTIONS } from '@/lib/site';
+import { Showcase } from '@/components/Showcase';
+import { DemoBand, Faq, Places, PlanCards } from '@/components/ui';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
-
-const PROBLEMS: [string, string, string][] = [
-  ['Slow billing', 'The bill builds itself from the table’s orders, so the cashier only checks it and takes payment.', '/products/restaurant-pos'],
-  ['Missed kitchen orders', 'Each ticket stays on the kitchen screen until someone moves it forward.', '/products/kitchen-display'],
-  ['Inventory wastage', 'Recipes show what should have been used. A stock count shows what was.', '/products/inventory'],
-  ['Cash differences', 'Reports separate cash, UPI and card, so the cashier can count the drawer against a figure.', '/products/analytics'],
-  ['Guests who do not return', 'Visit history shows who your regulars are and what they spend.', '/products/customer-crm'],
-  ['Staff coordination', 'Guests, staff and the counter look at the same order status.', '/products/qr-ordering'],
-];
 
 export default function Home() {
   return (
     <>
-      <section className="overflow-hidden border-b border-line bg-[#f3f3f4]">
-        <div className="wrap grid gap-12 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-10 lg:py-16">
-          <div className="flex flex-col justify-center">
-            <h1 className="h1">Run your entire restaurant.<br className="max-sm:hidden" /> From one place.</h1>
-            <p className="lead mt-6">Manage orders, billing, kitchen, inventory and customers with one simple restaurant management platform.</p>
+      <section className="overflow-hidden bg-[linear-gradient(180deg,#fff,#fff_70%,#fffaf7)]">
+        <div className="wrap grid items-center gap-10 pt-8 pb-14 md:pt-12 xl:min-h-[calc(100svh-76px)] xl:grid-cols-[minmax(0,44fr)_minmax(0,56fr)] xl:gap-8 xl:py-8">
+          <div className="xl:relative xl:z-10">
+            <h1 className="hero-title">Your restaurant. <span className="block text-brand-hover">In perfect sync.</span></h1>
+            <p className="mt-6 max-w-[34ch] text-lg leading-relaxed text-muted sm:text-xl sm:leading-relaxed">Manage billing, orders, kitchen and inventory from one simple platform.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/demo" className="btn">Book a free demo</Link>
-              <Link href="#explore" className="btn-line">Explore the product</Link>
+              <Link href="/demo" className="btn max-sm:w-full">Book a free demo</Link>
+              <PlayLink>See how it works</PlayLink>
             </div>
-            <p className="mt-6 font-semibold">Starting at {formatPaise(MIN_MONTHLY_PAISE)}/month per outlet.</p>
+            <p className="mt-6 text-[17px] font-medium">Starting at {formatPaise(MIN_MONTHLY_PAISE)}/month per outlet.</p>
           </div>
-          <HeroDemo />
+          <HeroStage />
         </div>
       </section>
 
-      <section id="explore" className="band">
+      <section id="products" className="band border-t border-line">
+        <div className="wrap"><h2 className="h2">Everything your restaurant needs.</h2><Suspense><Showcase /></Suspense></div>
+      </section>
+
+      <section className="later pb-18 md:pb-28">
+        <div className="wrap"><h2 className="h2 mb-10 max-w-[16ch]">Built for every kind of restaurant.</h2><Places /></div>
+      </section>
+
+      <section className="later band bg-soft">
         <div className="wrap">
-          <h2 className="h2">Try a working restaurant</h2>
-          <p className="lead mt-4 mb-9">Place an order, cook it, bill it and watch the stock and reports change. This is a small sample that runs in your browser.</p>
-          <Sandbox />
+          <h2 className="h2 max-w-[18ch]">Know how your restaurant is performing.</h2>
+          <p className="lead mt-5 mb-12">Sales, cash and stock for the day, on the counter screen or on your phone at home.</p>
+          <Suspense><OwnerView /></Suspense>
         </div>
       </section>
 
-      <section className="band bg-soft">
+      <section id="explore" className="later band">
         <div className="wrap">
-          <h2 className="h2">Built around how you serve</h2>
-          <ul className="mt-10 grid grid-cols-2 gap-x-5 gap-y-9 lg:grid-cols-4">
-            {SOLUTIONS.slice(0, 8).map((s) => (
-              <li key={s.slug}><Link href={`/solutions/${s.slug}`} className="group block">
-                <Image src={`/dishes/${s.photo}.jpg`} alt="" width={560} height={420} sizes="(min-width:1024px) 280px, 50vw" className="aspect-[4/3] w-full rounded-lg object-cover" />
-                <h3 className="mt-4 text-lg group-hover:underline">{s.name}</h3>
-                <p className="mt-1 text-muted max-sm:hidden">{s.intro}</p>
-              </Link></li>
-            ))}
-          </ul>
-          <p className="mt-10"><Link href="/solutions/restaurant-chains" className="link">Running several outlets? See restaurant chains</Link></p>
+          <h2 className="h2">Experience TableBloom in action.</h2>
+          <p className="lead mt-5 mb-10">A sample restaurant you can really use. Place an order, cook it, take the payment and watch the stock change.</p>
+          <Suspense><Sandbox /></Suspense>
         </div>
       </section>
 
-      <section className="band">
-        <div className="wrap grid gap-10 lg:grid-cols-[1fr_2fr]">
-          <h2 className="h2">The problems that cost you money every day</h2>
-          <ul className="grid gap-x-10 sm:grid-cols-2">
-            {PROBLEMS.map(([name, text, href]) => (
-              <li key={name} className="border-t border-line py-6">
-                <h3 className="text-xl"><Link href={href} className="hover:underline">{name}</Link></h3>
-                <p className="mt-2 text-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="band">
+      <section className="later pb-18 md:pb-28">
         <div className="wrap">
-          <h2 className="h2">One price per outlet</h2>
-          <p className="lead mt-4 mb-10">Hardware, messaging and payment gateway charges are separate. <Link href="/pricing" className="link">See full pricing</Link></p>
+          <h2 className="h2">One price per outlet.</h2>
+          <p className="lead mt-5 mb-10">No charge per bill. Hardware, messages and payment gateway fees are separate. <Link href="/pricing" className="link">Compare plans</Link></p>
           <PlanCards />
         </div>
       </section>
 
-      <section className="band bg-soft">
-        <div className="wrap grid gap-10 lg:grid-cols-[1fr_2fr]"><h2 className="h2">Questions owners ask</h2><Faq /></div>
+      <section className="later pb-18 md:pb-28">
+        <div className="wrap grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-16"><h2 className="h2">Questions owners ask.</h2><Faq /></div>
       </section>
       <DemoBand />
     </>

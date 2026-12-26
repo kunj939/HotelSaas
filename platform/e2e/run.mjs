@@ -31,7 +31,13 @@ async function up(url, p) {
   }
   throw new Error(`No answer from ${url}: ${p.log}`);
 }
+// At most five checks at once: more browsers than that slow a laptop until pages time out.
+let free = 5, pictures = Promise.resolve(); const queue = [];
 async function check(name, fn) {
+  if (free > 0) free--; else await new Promise((r) => queue.push(r));
+  try { await run(name, fn); } finally { const next = queue.shift(); if (next) next(); else free++; }
+}
+async function run(name, fn) {
   try { await fn(); results.push([true, name]); } catch (e) { results.push([false, name, e.message.slice(0, 900)]); }
 }
 async function signIn(p, who) {
@@ -68,26 +74,55 @@ try {
 
   const PAGES = ['/', '/pricing', '/demo', '/sandbox', '/help', '/login', '/privacy', '/terms', '/products/restaurant-pos', '/solutions/cafes'];
   await Promise.all([
-    ...[360, 768, 1280].map((w) => check(`no sideways scroll, one h1, no errors at ${w}px`, () => page(w, async (p) => {
+    ...[360, 390, 430, 768, 1024, 1366, 1440, 1920].map((w) => check(`no sideways scroll, one h1, no errors at ${w}px`, () => page(w, async (p) => {
       for (const url of PAGES) {
         assert.equal((await p.goto(WEB + url)).status(), 200, url);
         const r = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length }));
         assert.deepEqual(r, { over: 0, h1: 1 }, url);
       }
-      if (shots) {
+      // Full-page pictures are taken one at a time; several at once stall the browser.
+      if (shots) await (pictures = pictures.then(async () => {
         await p.goto(WEB); await p.screenshot({ path: path.join(shots, `home-${w}.png`) });
         // Scroll through once so lazy images are loaded in the full-page picture.
         await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo(0, 0); });
         await p.waitForLoadState('networkidle'); await p.screenshot({ path: path.join(shots, `home-full-${w}.png`), fullPage: true });
-      }
+      }));
     }))),
+    check('every picture on the public pages loads', () => page(1440, async (p) => {
+      for (const url of ['/', '/pricing', '/demo', '/login', '/products/restaurant-website', '/solutions/fine-dining']) {
+        await p.goto(WEB + url);
+        for (const i of await p.locator('main img:visible').all()) { await i.scrollIntoViewIfNeeded(); await i.evaluate((n) => n.decode()); }
+      }
+    })),
+    check('contact email is on the contact, help and privacy pages', () => page(1280, async (p) => {
+      for (const url of ['/demo', '/help', '/privacy']) { await p.goto(WEB + url); await p.getByRole('main').getByRole('link', { name: 'support@tablebloom.in' }).waitFor(); }
+    })),
     check('hero demo carries one order from guest to owner', () => page(1280, async (p) => {
       await p.goto(WEB);
-      const owner = p.getByRole('region', { name: 'Restaurant screen' });
-      const before = await owner.innerText();
-      for (const b of ['Place order', 'Start cooking', 'Mark ready', /Record UPI payment/]) { await p.getByRole('main').locator('section').first().getByRole('button', { name: b }).click(); if (shots) await p.screenshot({ path: path.join(shots, `hero-${String(b).replace(/\W/g, '')}.png`) }); }
-      await owner.getByText(/Bill 120, table 12, UPI/).waitFor();
-      assert.notEqual(await owner.innerText(), before);
+      const stage = p.getByRole('region', { name: 'Sample order' });
+      await stage.getByText('₹43,524').waitFor();
+      for (const b of ['Place order', 'Accept order', 'Send to kitchen', 'Mark ready', 'Make the bill', 'Record UPI, ₹609']) await stage.getByRole('button', { name: b }).click();
+      await stage.getByText('Bill 120, table 12').waitFor(); await stage.getByText('₹44,133').locator('visible=true').waitFor(); // 43,524 + 609
+      await p.getByRole('button', { name: 'Replay the sample order' }).waitFor();
+    })),
+    check('hero demo plays, pauses and can be stepped by hand; still when motion is reduced', () => page(390, async (p) => {
+      await p.goto(WEB); const scene = (n) => p.getByRole('button', { name: new RegExp(`^Scene ${n}`) });
+      await p.locator('#how-it-works').scrollIntoViewIfNeeded(); await p.waitForTimeout(4200);
+      assert.equal(await scene(1).getAttribute('aria-current'), 'step', 'must not move on its own with reduced motion');
+      await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.getByRole('link', { name: 'See how it works' }).click();
+      await p.locator('button[aria-label^="Scene 2"][aria-current=step]').waitFor(); await p.getByRole('button', { name: 'Pause the sample order' }).click();
+      await p.waitForTimeout(4200); assert.equal(await scene(2).getAttribute('aria-current'), 'step', 'paused');
+      await scene(6).click(); await p.getByRole('region', { name: 'Sample order' }).getByRole('button', { name: 'Record UPI, ₹609' }).waitFor();
+    })),
+    check('product tabs change by keyboard and link to their page; sandbox search, roles and guide', () => page(1280, async (p) => {
+      await p.goto(WEB); const tabs = p.getByRole('tablist', { name: 'Products' });
+      await tabs.getByRole('tab', { name: 'POS Billing' }).focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+      await p.getByRole('tabpanel', { name: 'Kitchen Display' }).getByRole('link', { name: 'See Kitchen Display' }).click(); await p.waitForURL('**/products/kitchen-display');
+      await p.goto(`${WEB}/sandbox`); await p.getByLabel('Search dishes').fill('naan');
+      assert.equal(await p.getByRole('button', { name: /^Add / }).count(), 1); await p.getByRole('button', { name: 'Drinks' }).click();
+      await p.getByRole('button', { name: 'Add Cold Coffee' }).click(); await p.getByRole('button', { name: 'Place order' }).click();
+      await p.getByRole('button', { name: 'Open Kitchen' }).click(); assert.equal(await p.getByRole('button', { name: 'Kitchen', exact: true }).getAttribute('aria-pressed'), 'true');
+      for (const [role, tab] of [['Owner', 'Reports'], ['Cashier', /Billing/], ['Customer', 'Orders']]) { await p.getByRole('button', { name: role, exact: true }).click(); assert.equal(await p.getByRole('tab', { name: tab }).getAttribute('aria-selected'), 'true'); }
     })),
     check('sandbox: order, cook, bill, report', () => page(1280, async (p) => {
       await p.goto(`${WEB}/sandbox`);

@@ -5,9 +5,9 @@ export const metadata: Metadata = { title: 'Product sandbox', description: 'Try 
 
 export default function SandboxPage() {
   return (
-    <section className="wrap py-10 md:py-14">
-      <h1 className="h2">Bloom Bistro sandbox</h1>
-      <p className="lead mt-3 mb-8">Start in Orders, then follow the order to Kitchen and Billing. No account is needed, and nothing you enter is sent to us.</p>
+    <section className="wrap pt-8 pb-18 md:pt-12 md:pb-24">
+      <h1 className="h2">Experience TableBloom in action.</h1>
+      <p className="lead mt-4 mb-8">Bloom Bistro is a sample restaurant. You need no account, and nothing you enter is sent to us.</p>
       <Sandbox />
     </section>
   );
