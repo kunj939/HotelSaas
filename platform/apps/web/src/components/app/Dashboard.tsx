@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { can, type Permission } from '@tablebloom/shared';
 import { type Menu, request, RequestError, type Settings, useLive } from '@/lib/client';
+import { Icon } from '../Icon';
 import { LogoMark } from '../Logo';
 import { AccountDialog } from './Account';
 import { AppProvider, usePrinter } from './kit';
@@ -10,6 +11,7 @@ import { CustomersTabs, ReportsTabs, SettingsTabs, StockTabs } from './Growth';
 import { BillsPage, ExpensesPage, MenuPage, StaffPage, TablesPage } from './Office';
 import { OfflinePage } from './Offline';
 import { Floor, Kitchen } from './Service';
+import { useBell } from './useBell';
 
 const VIEWS: { id: string; name: string; needs: Permission; View: () => React.ReactNode }[] = [
   { id: 'tables', name: 'Tables', needs: 'order', View: Floor }, { id: 'kitchen', name: 'Kitchen', needs: 'kitchen', View: Kitchen }, { id: 'bills', name: 'Bills', needs: 'bill', View: BillsPage },
@@ -59,9 +61,7 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   const views = VIEWS.filter((v) => can(role, v.needs));
   const [view, setView] = useState(() => (views.some((v) => v.id === location.hash.slice(1)) || (location.hash === '#offline' && can(role, 'bill')) ? location.hash.slice(1) : views[0]?.id ?? ''));
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
-  const [sound, setSound] = useState(false);
   const [account, setAccount] = useState(false);
-  const audio = useRef<AudioContext | null>(null), seen = useRef<Set<string> | null>(null);
   const { print, area } = usePrinter(settings?.receiptMm ?? 80);
 
   const reloadMenu = useCallback(async () => setMenu(await saved(`${base}/menu`, () => request<Menu>(`${base}/menu`))), [base]);
@@ -74,29 +74,20 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   const bills = useOfflineBills(base, offline, (n) => { say(`${n} offline ${n === 1 ? 'bill' : 'bills'} sent`); void refresh(true); });
   const go = (id: string) => { setView(id); history.replaceState(null, '', `#${id}`); };
 
-  useEffect(() => {
-    if (!live) return;
-    // A guest order rings when it arrives and again when it reaches the kitchen. A guest's request rings too.
-    const ids = new Set([...live.orders.map((o) => o.id + o.status), ...live.tables.filter((t) => t.assist).map((t) => t.id + t.assist)]);
-    if (seen.current && sound && audio.current && [...ids].some((i) => !seen.current!.has(i))) {
-      const a = audio.current;
-      [660, 880].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + i * 0.25; o.frequency.value = f; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24); o.connect(g).connect(a.destination); o.start(t); o.stop(t + 0.25); });
-    }
-    seen.current = ids;
-  }, [live, sound]);
+  const bell = useBell(live, can(role, 'order'), say);
 
   if (error) return <Notice text={error} retry={start} />;
   if (!menu || !settings) return <Notice text="Loading menu and settings" />;
   const Current = view === 'offline' ? OfflinePage : views.find((v) => v.id === view)?.View;
-  const waiting = live?.orders.filter((o) => o.status === 'pending').length ?? 0;
+  const waiting = (live?.orders.filter((o) => o.status === 'pending').length ?? 0) + bell.calls;
   return (
     <AppProvider value={{ base, role, userName: place.userName, live, offline, bills, refresh: () => refresh(true), menu, reloadMenu, settings, reloadSettings, print, say }}>
       <div id="screen" className="min-h-dvh [--bar:112px] xl:[--bar:64px]">
         <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:gap-x-2 xl:flex-nowrap xl:content-center">
           <LogoMark className="text-[22px]" />
-          {places.length > 1 ? <select aria-label="Outlet" value={places.indexOf(place)} onChange={(e) => choose(Number(e.target.value))} className="field w-auto max-w-44 font-bold">{places.map((p, i) => <option key={p.base} value={i}>{p.outletName}</option>)}</select> : <b className="max-w-40 truncate text-lg max-xl:mr-auto max-xl:h-14 max-xl:content-center">{settings.name}</b>}
+          {places.length > 1 ? <select aria-label="Outlet" value={places.indexOf(place)} onChange={(e) => choose(Number(e.target.value))} className="field w-auto max-w-44 font-bold max-sm:max-w-32">{places.map((p, i) => <option key={p.base} value={i}>{p.outletName}</option>)}</select> : <b className="max-w-40 truncate max-sm:max-w-32 text-lg max-xl:mr-auto max-xl:h-14 max-xl:content-center">{settings.name}</b>}
           <nav aria-label="Dashboard" className="flex gap-0.5 overflow-x-auto max-xl:order-last max-xl:w-full xl:flex-1">{views.map((v) => <button key={v.id} aria-current={view === v.id ? 'page' : undefined} onClick={() => go(v.id)} className={`min-h-11 shrink-0 rounded-md px-2.5 text-[15px] font-medium ${view === v.id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{v.name}{v.id === 'tables' && waiting > 0 && <span className="ml-1.5 rounded bg-brand-dark px-1.5 text-white">{waiting}</span>}</button>)}{can(role, 'bill') && (offline || bills.queue.length > 0 || view === 'offline') && <button aria-current={view === 'offline' ? 'page' : undefined} onClick={() => go('offline')} className={`order-first min-h-11 shrink-0 rounded-md px-2.5 text-[15px] font-bold ${view === 'offline' ? 'bg-ink text-white' : 'text-[#8f1d13] hover:bg-soft'}`}>Offline bills{bills.queue.length > 0 && ` (${bills.queue.length})`}</button>}</nav>
-          <button aria-pressed={sound} onClick={() => { audio.current ??= new AudioContext(); void audio.current.resume(); setSound(!sound); }} className="min-h-11 shrink-0 px-2 text-sm font-semibold max-md:hidden">Sound {sound ? 'on' : 'off'}</button>
+          <button data-bell title={bell.on && !bell.ready ? 'Tap for sound' : 'Sound for guest calls and orders'} aria-pressed={bell.on && bell.ready} aria-label={bell.on ? (bell.ready ? 'Sound on' : 'Tap for sound') : 'Sound off'} onClick={bell.toggle} className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold ${bell.on && !bell.ready ? 'bg-[#fdf5e6]' : ''}`}><Icon name={bell.on && bell.ready ? 'bell' : 'bellOff'} /><span className="max-md:hidden xl:max-[1400px]:hidden">{bell.on ? (bell.ready ? 'Sound on' : 'Tap for sound') : 'Sound off'}</span></button>
           <button onClick={() => setAccount(true)} className="min-h-11 shrink-0 px-2 text-sm font-semibold">Account</button>
         </header>
         {offline && <p role="alert" className="sticky top-[var(--bar)] z-10 bg-[#8f1d13] px-4 py-2.5 text-center font-semibold text-white">No connection. New orders are not reaching the kitchen, and this screen may be out of date.{can(role, 'bill') && view !== 'offline' && <button onClick={() => go('offline')} className="ml-3 underline underline-offset-4">Make a bill offline</button>}</p>}

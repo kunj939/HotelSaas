@@ -84,8 +84,9 @@ describe('demo restaurant for the team', () => {
     const outlet = (await call('demo-owner', `/v1/organizations/${demoOrg[0].id}/outlets`, undefined, true)).body.outlets[0];
     const at = async (p: string) => { const r = await call('demo-owner', `/v1/organizations/${demoOrg[0].id}/outlets/${outlet.id}${p}`, undefined, true); expect(r.status).toBe(200); return r.body; };
     const now = await at('/live');
-    expect(now.checks.filter((c: any) => c.status === 'open')).toHaveLength(4);
-    expect(now.orders.filter((o: any) => o.status === 'pending')).toHaveLength(1);
+    expect(now.checks.filter((c: any) => c.status === 'open')).toHaveLength(5);
+    expect(now.orders.filter((o: any) => o.status === 'pending')).toHaveLength(2);
+    expect((await call('x', '/v1/public/order/bloom-bistro', undefined, true)).body.online).toEqual({ delivery: true });
     expect((await at('/customers')).customers).toHaveLength(4);
     expect((await at('/expenses')).expenses).toHaveLength(4);
     const today = (await root.query(`SELECT count(*)::int AS n FROM invoices i JOIN outlets o ON o.id=i.outlet_id WHERE i.outlet_id=$1 AND business_date=(now() AT TIME ZONE o.timezone)::date`, [outlet.id])).rows[0].n;
@@ -204,6 +205,45 @@ describe('orders and billing', () => {
     await ok('cashier', `/checks/${o.checkId}/settle`, pay(8400));
     // Paid first, still cooking: the kitchen must keep the ticket.
     expect((await live()).orders.some((x: any) => x.id === o.id)).toBe(true);
+  });
+});
+
+describe('online orders', () => {
+  const at = '/v1/public/order/bloom-bistro-demo', who = { name: 'Neha', phone: '+91 98123 45678', address: '' };
+  const send = (extra: object = {}, url = at) => call('nobody', url + '/orders', { operationId: op(), channel: 'takeaway', guest: who, lines: [{ itemId: menu['Garlic Naan'].id, quantity: 2 }], ...extra }, true);
+  it('works only while a manager has it on, and offers delivery only if chosen', async () => {
+    expect((await call('nobody', at, undefined, true)).status).toBe(404);
+    expect((await call('cashier', '/online-orders', { on: true, delivery: true })).status).toBe(403);
+    await ok('owner', '/online-orders', { on: true, delivery: false });
+    expect(await ok('captain', '/online-orders')).toEqual({ slug: 'bloom-bistro-demo', on: true, delivery: false });
+    const page = (await call('nobody', at, undefined, true)).body;
+    expect(page).toMatchObject({ online: { delivery: false }, ordering: true }); expect(page.items.length).toBeGreaterThan(5);
+    expect((await send({ channel: 'delivery', guest: { ...who, address: '4 Sample Colony' } })).status).toBe(409);
+    await ok('owner', '/online-orders', { on: true, delivery: true });
+    expect((await send({ channel: 'delivery' })).body.fields).toHaveProperty('address');
+    expect((await send({ guest: { ...who, phone: '12345' } })).status).toBe(400);
+  });
+  it('waits for staff, is priced on the server, and reaches the bill', async () => {
+    const id = op(), first = await send({ operationId: id, channel: 'delivery', guest: { ...who, address: '4 Sample Colony' }, total: 1 });
+    expect(first.body).toMatchObject({ status: 'pending' });
+    expect((await send({ operationId: id, channel: 'delivery', guest: { ...who, address: '4 Sample Colony' } })).body.id).toBe(first.body.id);
+    const now = await live(), o = now.orders.find((x: any) => x.id === first.body.id), check = now.checks.find((c: any) => c.id === o.checkId);
+    expect(check).toMatchObject({ channel: 'delivery', guestName: 'Neha', guestPhone: '9812345678', address: '4 Sample Colony', tableId: null });
+    await ok('captain', `/orders/${o.id}/decide`, { accept: true });
+    expect((await call('nobody', `${at}/orders/${o.id}`, undefined, true)).body).toMatchObject({ status: 'accepted', items: [{ name: 'Garlic Naan', amount: 12000 }] });
+    const { invoice } = await ok('cashier', `/checks/${check.id}/settle`, pay(billTotals(12000, 0, 500).total));
+    expect(invoice.snapshot).toMatchObject({ channel: 'delivery', guest: { phone: '9812345678', address: '4 Sample Colony' } });
+  });
+  it('stops one number from flooding the screen, and never mixes restaurants', async () => {
+    const guest = { ...who, phone: '9811111111' }, codes = (await Promise.all([1, 2, 3, 4].map(() => send({ guest })))).map((r) => r.status).sort();
+    expect(codes).toEqual([200, 200, 429, 429]);
+    for (const o of (await live()).orders.filter((x: any) => x.status === 'pending')) await ok('captain', `/orders/${o.id}/decide`, { accept: false });
+    expect((await live()).checks.filter((c: any) => c.guestPhone === '9811111111')).toHaveLength(0);
+    const rivalOrg = (await call('rival', '/v1/me', undefined, true)).body.organizations[0].id, rivalOutlet = (await call('rival', `/v1/organizations/${rivalOrg}/outlets`, undefined, true)).body.outlets[0].id;
+    expect((await call('rival', `/v1/organizations/${rivalOrg}/outlets/${rivalOutlet}/online-orders`, { on: true, delivery: false }, true)).status).toBe(200);
+    expect((await send({}, '/v1/public/order/rival')).status).toBe(409);
+    await ok('owner', '/online-orders', { on: false, delivery: false });
+    expect((await send()).status).toBe(404);
   });
 });
 

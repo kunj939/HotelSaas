@@ -92,12 +92,12 @@ function Restaurants({ fail, add, onLogin }: { fail: (e: unknown) => void; add: 
   );
 }
 
-interface Demo { name: string; password: string; logins: { role: string; name: string; email: string }[]; websitePath: string; guestPath: string }
+interface Demo { name: string; password: string; logins: { role: string; name: string; email: string }[]; websitePath: string; guestPath: string; orderPath: string }
 
 function DemoRestaurant({ onClose, onMade }: { onClose: () => void; onMade: () => Promise<void> }) {
   const [demo, setDemo] = useState<Demo | null>(null);
   const [copied, setCopied] = useState(false);
-  const text = demo ? [`${demo.name} (sample data)`, `Sign in: ${location.origin}/login`, `Password for every login: ${demo.password}`, ...demo.logins.map((l) => `${l.role[0]!.toUpperCase()}${l.role.slice(1)}: ${l.email}`), `Guest menu, table 12: ${location.origin}${demo.guestPath}`, `Restaurant website: ${location.origin}${demo.websitePath}`].join('\n') : '';
+  const text = demo ? [`${demo.name} (sample data)`, `Sign in: ${location.origin}/login`, `Password for every login: ${demo.password}`, ...demo.logins.map((l) => `${l.role[0]!.toUpperCase()}${l.role.slice(1)}: ${l.email}`), `Guest menu, table 12: ${location.origin}${demo.guestPath}`, `Online order link: ${location.origin}${demo.orderPath}`, `Restaurant website: ${location.origin}${demo.websitePath}`].join('\n') : '';
   if (!demo) {
     return (
       <Modal title="Demo restaurant" onClose={onClose}>

@@ -4,57 +4,81 @@ import { billTotals, can, normaliseMobile, PAY_MODES, type PayMode } from '@tabl
 import { type Check, clock, describe, type Invoice, type LiveOrder, type LiveTable, type MenuItem, newOperation, type OrderItem, request, RequestError, rupees, toPaise } from '@/lib/client';
 import { FoodMark } from '../FoodMark';
 import { Empty, Field, Modal, Page, useAction, useApp } from './kit';
+import { OnlineLink } from './OnlineLink';
 import { SendBill } from './SendBill';
 import { KotSlip, Receipt } from './slips';
+import { ASSIST } from './useBell';
 
 type Seat = { tableId?: string; checkId?: string; channel: Check['channel']; title: string };
 export const placeOf = (c?: Check) => (!c ? 'Order' : c.tableName ? `Table ${c.tableName}` : `${c.channel === 'delivery' ? 'Delivery' : 'Takeaway'}${c.guestName ? `, ${c.guestName}` : ''}`);
 const activeItems = (orders: LiveOrder[]) => orders.filter((o) => o.status === 'accepted').flatMap((o) => o.items).filter((i) => i.status !== 'cancelled');
 const sum = (items: OrderItem[]) => items.reduce((n, i) => n + i.quantity * i.unitPaise, 0);
-const ASSIST = { waiter: 'Wants a waiter', water: 'Wants water', bill: 'Wants the bill' };
 
-function stateOf(orders: LiveOrder[]): [string, string] {
+type State = 'free' | 'waiting' | 'ready' | 'kitchen' | 'bill';
+const STATES: Record<State, { label: string; chip: string; card: string; mark: string }> = {
+  waiting: { label: 'Guest order waiting', chip: 'New order', card: 'border-brand bg-[#fdece6]', mark: 'bg-brand' },
+  ready: { label: 'Ready to serve', chip: 'Ready to serve', card: 'border-ok bg-[#e6f4ee]', mark: 'bg-ok' },
+  kitchen: { label: 'In the kitchen', chip: 'In the kitchen', card: 'border-[#d98a12] bg-[#fdf5e6]', mark: 'bg-[#d98a12]' },
+  bill: { label: 'Served, bill due', chip: 'Bill due', card: 'border-[#2a78d6] bg-[#edf4fc]', mark: 'bg-[#2a78d6]' },
+  free: { label: 'Free', chip: 'Free', card: 'border-line bg-white hover:bg-surface', mark: 'bg-[#c9ccd1]' },
+};
+function stateOf(orders: LiveOrder[]): State {
   const items = activeItems(orders);
-  if (orders.some((o) => o.status === 'pending')) return ['Guest order waiting', 'border-brand bg-[#fdece6]'];
-  if (items.some((i) => i.status === 'ready')) return ['Ready to serve', 'border-ok bg-[#e6f4ee]'];
-  if (items.some((i) => i.status !== 'served')) return ['In the kitchen', 'border-[#d98a12] bg-[#fdf5e6]'];
-  return ['Served', 'border-ink/40 bg-white'];
+  if (orders.some((o) => o.status === 'pending')) return 'waiting';
+  if (items.some((i) => i.status === 'ready')) return 'ready';
+  return items.some((i) => i.status !== 'served') ? 'kitchen' : 'bill';
 }
+const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
 export function Floor() {
   const { live } = useApp();
   const [seat, setSeat] = useState<Seat | null>(null);
+  const [only, setOnly] = useState<State | null>(null);
   if (!live) return <Page title="Tables"><p>Loading tables</p></Page>;
   if (seat) return <Pos key={seat.checkId ?? seat.tableId ?? seat.channel} seat={seat} back={() => setSeat(null)} />;
   const open = live.checks.filter((c) => c.status === 'open');
   const ordersOf = (id: string) => live.orders.filter((o) => o.checkId === id);
   const pending = live.orders.filter((o) => o.status === 'pending');
-  const counter = open.filter((c) => !c.tableId);
   const calls = live.tables.filter((t) => t.assist);
-  const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
-  const button = (key: string, title: string, check: Check | undefined, go: Seat, assist?: string) => {
-    const orders = check ? ordersOf(check.id) : [];
-    const [label, tone] = check ? stateOf(orders) : ['Free', 'border-line bg-white'];
+  const about = (check?: Check) => { const orders = check ? ordersOf(check.id) : [], items = activeItems(orders); return { check, state: check ? stateOf(orders) : ('free' as State), total: sum(items), dishes: items.reduce((n, i) => n + i.quantity, 0) }; };
+  const tables = live.tables.map((t) => ({ t, ...about(open.find((c) => c.tableId === t.id)) }));
+  const counter = open.filter((c) => !c.tableId).map((c) => ({ c, ...about(c) }));
+  const all = [...tables, ...counter], count = (s: State) => all.filter((x) => x.state === s).length;
+  const due = all.reduce((n, x) => n + x.total, 0);
+  const shown = <T extends { state: State }>(list: T[]) => (only ? list.filter((x) => x.state === only) : list);
+  const card = (key: string, title: string, x: ReturnType<typeof about>, go: Seat, extra: { seats?: number; assist?: string }) => {
+    const s = STATES[x.state];
     return (
-      <button key={key} onClick={() => setSeat(go)} className={`flex min-h-32 flex-col rounded-lg border-2 p-3.5 text-left hover:border-ink ${tone}`}>
-        <span className="text-lg font-bold">{title}</span>
-        <span className="text-sm font-medium">{assist ?? label}</span>
-        {check && <span className="mt-auto flex w-full justify-between pt-2 font-semibold"><span>{rupees(sum(activeItems(orders)))}</span><span className="font-normal text-muted">{minutes(check.openedAt)} min</span></span>}
+      <button key={key} onClick={() => setSeat(go)} className={`flex min-h-28 flex-col rounded-xl border p-3.5 text-left transition-colors hover:border-ink ${x.check ? 'border-2' : ''} ${s.card}`}>
+        <span className="flex w-full items-start justify-between gap-2"><span className={`text-lg leading-tight font-bold ${x.check ? '' : 'text-ink/75'}`}>{title}</span>{extra.assist && <span className="shrink-0 rounded-md bg-ink px-2 py-0.5 text-xs font-semibold text-white">{extra.assist}</span>}</span>
+        <span className="mt-1 flex items-center gap-1.5 text-sm font-medium"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${s.mark}`} />{s.label}</span>
+        <span className="mt-auto flex w-full items-end justify-between gap-2 pt-3">{x.check
+          ? <>{x.state === 'waiting' && !x.dishes ? <span className="text-sm text-muted">Accept it above</span> : <span><span className="block text-lg leading-none font-bold">{rupees(x.total)}</span><span className="mt-1 block text-xs text-muted">{x.dishes} {x.dishes === 1 ? 'dish' : 'dishes'}</span></span>}<span className="text-sm text-muted">{ago(x.check.openedAt)}</span></>
+          : <span className="text-sm text-muted">{extra.seats} {extra.seats === 1 ? 'seat' : 'seats'}</span>}</span>
       </button>
     );
   };
+  const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8';
+  const chip = 'flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors';
+  const floors = [...new Set(live.tables.map((t) => t.floor))].map((f) => ({ f, list: tables.filter((x) => x.t.floor === f) }));
   return (
-    <Page title="Tables" action={<div className="flex gap-2"><button className="btn-sm-line" onClick={() => setSeat({ channel: 'takeaway', title: 'New takeaway' })}>New takeaway</button><button className="btn-sm-line" onClick={() => setSeat({ channel: 'delivery', title: 'New delivery' })}>New delivery</button></div>}>
-      {pending.length > 0 && <section aria-label="Guest orders" className="mb-7 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{pending.map((o) => <Pending key={o.id} o={o} place={placeOf(live.checks.find((c) => c.id === o.checkId))} />)}</section>}
+    <Page title="Tables" action={<div className="flex flex-wrap gap-2"><OnlineLink /><button className="btn-sm-line" onClick={() => setSeat({ channel: 'delivery', title: 'New delivery' })}>New delivery</button><button className="btn-sm" onClick={() => setSeat({ channel: 'takeaway', title: 'New takeaway' })}>New takeaway</button></div>}>
+      <div className="mb-6 flex items-center gap-x-6 gap-y-3 max-lg:flex-col max-lg:items-stretch">
+        <div role="group" aria-label="Show" className="-mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-1 lg:px-0">
+          <button aria-pressed={!only} onClick={() => setOnly(null)} className={`${chip} ${!only ? 'border-ink bg-ink text-white' : 'border-line bg-white hover:border-ink'}`}>All <span className="tabular-nums">{all.length}</span></button>
+          {(Object.keys(STATES) as State[]).filter((s) => count(s) > 0 || s === only).map((s) => <button key={s} aria-pressed={only === s} onClick={() => setOnly(only === s ? null : s)} className={`${chip} ${only === s ? 'border-ink bg-ink text-white' : 'border-line bg-white hover:border-ink'}`}><span aria-hidden="true" className={`size-2 rounded-full ${STATES[s].mark}`} />{STATES[s].chip} <span className="tabular-nums">{count(s)}</span></button>)}
+        </div>
+        <p className="shrink-0 text-muted">On open tables <b className="ml-1 text-lg text-ink tabular-nums">{rupees(due)}</b> <span className="text-sm">before GST</span></p>
+      </div>
+      {pending.length > 0 && <section aria-label="Guest orders" className="mb-7 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{pending.map((o) => <Pending key={o.id} o={o} check={live.checks.find((c) => c.id === o.checkId)} />)}</section>}
       {calls.length > 0 && <section aria-label="Guest requests" className="mb-7 flex flex-wrap gap-3">{calls.map((t) => <Call key={t.id} t={t} />)}</section>}
-      {counter.length > 0 && <section className="mb-7"><h2 className="mb-3 text-lg">Takeaway and delivery</h2><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{counter.map((c) => button(c.id, placeOf(c), c, { checkId: c.id, channel: c.channel, title: placeOf(c) }))}</div></section>}
-      {[...new Set(live.tables.map((t) => t.floor))].map((f) => (
-        <section key={f} className="mb-7"><h2 className="mb-3 text-lg">{f}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-            {live.tables.filter((t) => t.floor === f).map((t) => { const c = open.find((x) => x.tableId === t.id); return button(t.id, `Table ${t.name}`, c, { tableId: t.id, channel: 'dine_in', title: `Table ${t.name}` }, t.assist ? ASSIST[t.assist] : undefined); })}
-          </div>
+      {shown(counter).length > 0 && <section className="mb-7"><h2 className="mb-3 text-lg">Takeaway and delivery</h2><div className={grid}>{shown(counter).map((x) => card(x.c.id, placeOf(x.c), x, { checkId: x.c.id, channel: x.c.channel, title: placeOf(x.c) }, {}))}</div></section>}
+      {floors.filter((x) => shown(x.list).length > 0).map(({ f, list }) => (
+        <section key={f} className="mb-7"><h2 className="mb-3 flex items-baseline gap-2.5 text-lg">{f}<span className="font-sans text-sm font-medium text-muted">{list.filter((x) => x.state === 'free').length} of {list.length} free</span></h2>
+          <div className={grid}>{shown(list).map((x) => card(x.t.id, `Table ${x.t.name}`, x, { tableId: x.t.id, channel: 'dine_in', title: `Table ${x.t.name}` }, { seats: x.t.seats, assist: x.t.assist ? ASSIST[x.t.assist] : undefined }))}</div>
         </section>
       ))}
+      {only && !count(only) && <Empty>Nothing here now. <button className="link" onClick={() => setOnly(null)}>Show all</button></Empty>}
       {!live.tables.length && <Empty>No tables yet. A manager can add them under Tables and QR.</Empty>}
     </Page>
   );
@@ -63,18 +87,19 @@ export function Floor() {
 function Call({ t }: { t: LiveTable }) {
   const { base, refresh } = useApp();
   const { busy, act } = useAction();
-  return <p className="flex items-center gap-4 rounded-lg border-2 border-[#d98a12] bg-[#fdf5e6] py-2 pr-2 pl-4 font-semibold">Table {t.name}: {ASSIST[t.assist!].toLowerCase()}<button disabled={busy} className="btn-sm-line" onClick={() => act(async () => { await request(`${base}/tables/${t.id}/assisted`, {}); await refresh(); })}>Done</button></p>;
+  return <p className="flex items-center gap-4 rounded-xl border-2 border-[#d98a12] bg-[#fdf5e6] py-2 pr-2 pl-4 font-semibold">Table {t.name}: {ASSIST[t.assist!].toLowerCase()}<button disabled={busy} className="btn-sm-line" onClick={() => act(async () => { await request(`${base}/tables/${t.id}/assisted`, {}); await refresh(); })}>Done</button></p>;
 }
 
-function Pending({ o, place }: { o: LiveOrder; place: string }) {
+function Pending({ o, check }: { o: LiveOrder; check?: Check }) {
   const { base, refresh } = useApp();
   const { busy, act } = useAction();
   const decide = (accept: boolean) => act(async () => { await request(`${base}/orders/${o.id}/decide`, { accept }); await refresh(); });
   return (
-    <div className="rounded-lg border-2 border-brand bg-[#fdece6] p-4">
-      <p className="flex justify-between font-bold"><span>{place} ordered by phone</span><span>{clock(o.createdAt)}</span></p>
-      <ul className="my-2">{o.items.map((i) => <li key={i.id}>{i.quantity} × {describe(i)}</li>)}</ul>
+    <div className="flex flex-col rounded-xl border-2 border-brand bg-[#fdece6] p-4">
+      <p className="flex justify-between gap-3 font-bold"><span>{placeOf(check)} ordered {check?.tableId ? 'by phone' : 'online'}</span><span className="shrink-0">{clock(o.createdAt)}</span></p>
+      <ul className="my-2 flex-1">{o.items.map((i) => <li key={i.id}>{i.quantity} × {describe(i)}</li>)}</ul>
       {o.note && <p className="mb-2 font-semibold">Note: {o.note}</p>}
+      {check?.guestPhone && <p className="mb-3 text-sm"><a className="link" href={`tel:+91${check.guestPhone}`}>{check.guestPhone}</a>{check.address && <span className="block">{check.address}</span>}</p>}
       <div className="flex gap-2"><button disabled={busy} onClick={() => decide(true)} className="btn-sm flex-1">Accept</button><button disabled={busy} onClick={() => decide(false)} className="btn-sm-line">Reject</button></div>
     </div>
   );

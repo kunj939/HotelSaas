@@ -25,6 +25,8 @@ Read this first when resuming. Last updated 2026-12-26.
 | Loyalty points, WhatsApp bill sharing, restaurant website | Done |
 | Several outlets, profit by dish, forecast, insights | Done |
 | Plan payments through PayU, or by UPI with a reference; the team approves in `/admin` | Built and tested against a stand-in for PayU. Needs the PayU key and salt; no real or PayU test payment made yet. Autopay is not built |
+| Online order link for pickup and delivery, `/order/<address>`, accepted by staff on Tables | Done. Guests pay at pickup or on delivery |
+| Bell for guest calls and orders on every staff screen; repeats until answered; on by default | Done. A browser needs one tap on the page before it can play sound |
 | Demo restaurant for showing to owners: `/admin`, Restaurants, Demo restaurant | Done. Sample data, new password each time |
 | Send a bill to the guest's mobile: one click, or through the cashier's own WhatsApp | One click is off until a Meta bill template is set up on Render; no real message sent yet. The other way works now |
 | WhatsApp alert for demo requests | Built and tested against a stand-in for Meta. Off until set up on Render; no real message sent yet |
@@ -36,9 +38,9 @@ Read this first when resuming. Last updated 2026-12-26.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 65 of 65 pass |
+| API tests on real PostgreSQL | 68 of 68 pass |
 | Website logic | 6 of 6 pass |
-| Browser checks in Chrome | 30 of 30 pass |
+| Browser checks in Chrome | 32 of 32 pass |
 | Type check and builds | Pass |
 
 | Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |
@@ -51,7 +53,7 @@ Live since 2026-12-26. It changed the public website, the shared fonts and colou
 
 ## Database migrations
 
-`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql` and `0004_plan_payments.sql`, each with a script in `rollback/`. Roll back in reverse order. 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
+`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql`, `0004_plan_payments.sql` and `0005_online_orders.sql`, each with a script in `rollback/`. Roll back in reverse order. 0005 turns off online order links; 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
 
 ## Not built
 

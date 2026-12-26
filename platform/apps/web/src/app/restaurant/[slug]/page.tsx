@@ -6,7 +6,7 @@ import { formatPaise, normaliseMobile } from '@tablebloom/shared';
 import { FoodMark } from '@/components/FoodMark';
 import type { Menu } from '@/lib/client';
 
-interface Site extends Menu { restaurant: { name: string; city: string | null; address: string | null; phone: string | null; about: string; hours: string } }
+interface Site extends Menu { restaurant: { name: string; city: string | null; address: string | null; phone: string | null; about: string; hours: string }; ordering: boolean }
 type Props = { params: Promise<{ slug: string }> };
 
 async function load(slug: string): Promise<Site> {
@@ -23,7 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function RestaurantPage({ params }: Props) {
-  const { restaurant: r, categories, items } = await load((await params).slug);
+  const { slug } = await params;
+  const { restaurant: r, ordering, categories, items } = await load(slug);
   const mobile = normaliseMobile(r.phone ?? ''), hasMobile = /^[6-9]\d{9}$/.test(mobile);
   const place = [r.address, r.address?.includes(r.city ?? '') ? '' : r.city].filter(Boolean).join(', ');
   return (
@@ -32,7 +33,8 @@ export default async function RestaurantPage({ params }: Props) {
         <h1 className="text-4xl md:text-6xl">{r.name}</h1>
         {r.about && <p className="mt-5 max-w-[55ch] text-lg leading-relaxed text-white/85">{r.about}</p>}
         <div className="mt-8 flex flex-wrap gap-3">
-          {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} className="btn">Call {r.phone}</a>}
+          {ordering && <Link href={`/order/${encodeURIComponent(slug)}`} className="btn">Order online</Link>}
+          {r.phone && <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`} className={ordering ? 'btn-line' : 'btn'}>Call {r.phone}</a>}
           {hasMobile && <a href={`https://wa.me/91${mobile}`} rel="noreferrer" className="btn-line">WhatsApp</a>}
           {place && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name}, ${place}`)}`} rel="noreferrer" className="btn-line">Directions</a>}
         </div>

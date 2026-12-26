@@ -320,23 +320,68 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
       return { id: o.id, kotNo: o.kotNo, status: o.status };
     });
   });
-  app.get('/v1/public/tables/:token/orders/:id', (req) => atTable(req, async (c) => {
+  async function orderStatus(c: Scope, id: string) {
     const o = (await c.t.query(`SELECT o.id,o.kot_no AS "kotNo",o.status,(SELECT json_agg(json_build_object('name',i.name,'variant',i.variant,'quantity',i.quantity,'amount',i.unit_paise*i.quantity,'status',i.status) ORDER BY i.position) FROM order_items i WHERE i.order_id=o.id) AS items,
-      EXISTS (SELECT 1 FROM feedback f WHERE f.order_id=o.id) AS rated FROM orders o WHERE o.id=$1 AND o.outlet_id=$2`, [parse(uuid, (req.params as { id: string }).id), c.outlet.id])).rows[0];
+      EXISTS (SELECT 1 FROM feedback f WHERE f.order_id=o.id) AS rated FROM orders o WHERE o.id=$1 AND o.outlet_id=$2`, [parse(uuid, id), c.outlet.id])).rows[0];
     if (!o) throw new ApiError(404, 'Order not found');
     return o;
-  }));
+  }
+  app.get('/v1/public/tables/:token/orders/:id', (req) => atTable(req, (c) => orderStatus(c, (req.params as { id: string }).id)));
   app.post('/v1/public/tables/:token/assist', async (req) => {
     const b = parse(z.object({ kind: z.enum(['waiter', 'water', 'bill']) }), req.body);
     await rateLimit(db, cfg, 'guest-assist', (req.params as { token: string }).token, 12, 60);
     return atTable(req, async (c) => { await c.t.query('UPDATE restaurant_tables SET assist=$2 WHERE id=$1', [c.table.id, b.kind]); await event(c, 'table.assist', c.table.id); return { ok: true }; });
   });
-  app.post('/v1/public/tables/:token/orders/:id/feedback', (req) => {
-    const b = parse(z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') }), req.body);
-    return atTable(req, async (c) => {
-      const r = await c.t.query(`INSERT INTO feedback(organization_id,outlet_id,order_id,rating,comment) SELECT $1,$2,id,$4,$5 FROM orders WHERE id=$3 AND outlet_id=$2 AND status='accepted' ON CONFLICT (order_id) DO NOTHING`, [c.org, c.outlet.id, parse(uuid, (req.params as { id: string }).id), b.rating, b.comment]);
+  async function feedback(c: Scope, id: string, body: unknown) {
+      const b = parse(z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') }), body);
+      const r = await c.t.query(`INSERT INTO feedback(organization_id,outlet_id,order_id,rating,comment) SELECT $1,$2,id,$4,$5 FROM orders WHERE id=$3 AND outlet_id=$2 AND status='accepted' ON CONFLICT (order_id) DO NOTHING`, [c.org, c.outlet.id, parse(uuid, id), b.rating, b.comment]);
       if (!r.rowCount) throw new ApiError(409, 'Feedback was already sent for this order.');
       return { ok: true };
+  }
+  app.post('/v1/public/tables/:token/orders/:id/feedback', (req) => atTable(req, (c) => feedback(c, (req.params as { id: string }).id, req.body)));
+
+  // Online orders for pickup or delivery, from the restaurant's own link.
+  on('GET', '/online-orders', 'order', null, async (c) => {
+    const l = (await c.t.query('SELECT delivery FROM order_links WHERE outlet_id=$1', [c.outlet.id])).rows[0];
+    return { slug: (await c.t.query('SELECT slug FROM outlets WHERE id=$1', [c.outlet.id])).rows[0].slug, on: !!l, delivery: !!l?.delivery };
+  });
+  on('POST', '/online-orders', 'manage', z.object({ on: z.boolean(), delivery: z.boolean() }), async (c) => {
+    if (c.body.on) await c.t.query('INSERT INTO order_links(slug,organization_id,outlet_id,delivery) SELECT slug,organization_id,id,$2 FROM outlets WHERE id=$1 ON CONFLICT (outlet_id) DO UPDATE SET delivery=excluded.delivery', [c.outlet.id, c.body.delivery]);
+    else await c.t.query('DELETE FROM order_links WHERE outlet_id=$1', [c.outlet.id]);
+    await audit(c, 'online-orders.save', c.body); return { ok: true };
+  });
+  async function atLink<T>(req: FastifyRequest, fn: (c: Scope & { delivery: boolean }) => Promise<T>): Promise<T> {
+    const l = (await db.query('SELECT * FROM order_links WHERE slug=$1', [(req.params as { slug: string }).slug])).rows[0];
+    const closed = () => new ApiError(404, 'This restaurant is not taking online orders right now.');
+    if (!l) throw closed();
+    return tx(db, async (t) => {
+      await t.query(`SELECT set_config('app.org_id',$1,true),set_config('app.user_id','',true)`, [l.organization_id]);
+      const outlet = (await t.query('SELECT * FROM outlets WHERE id=$1 AND deleted_at IS NULL', [l.outlet_id])).rows[0];
+      if (!outlet) throw closed();
+      return fn({ t, org: l.organization_id, outlet, userId: null, delivery: l.delivery });
+    });
+  }
+  app.get('/v1/public/order/:slug', (req) => atLink(req, async (c) => ({
+    restaurant: { name: c.outlet.name, city: c.outlet.city, taxBp: c.outlet.tax_bp, phone: c.outlet.phone }, online: { delivery: c.delivery }, ordering: true, ...(await readMenu(c, true)),
+  })));
+  app.post('/v1/public/order/:slug/orders', async (req) => {
+    const b = parse(z.object({
+      operationId, lines: lines.max(30, 'Order up to 30 different dishes at a time'), note: z.string().trim().max(300).default(''), channel: z.enum(['takeaway', 'delivery'], 'Choose pickup or delivery'),
+      guest: z.object({ name: text('your name', 80), phone: mobile.refine((v) => v !== '', 'Enter a 10-digit mobile number'), address: z.string().trim().max(300).default('') }),
+    }), req.body);
+    if (b.channel === 'delivery' && b.guest.address.length < 8) throw new ApiError(400, 'Enter your full address for delivery', { address: 'Enter your full address for delivery' });
+    await rateLimit(db, cfg, 'online-order-phone', b.guest.phone, 8, 60);
+    await rateLimit(db, cfg, 'online-order', (req.params as { slug: string }).slug, 120, 60);
+    return atLink(req, async (c) => {
+      if (b.channel === 'delivery' && !c.delivery) throw new ApiError(409, 'This restaurant does not deliver. Choose pickup.');
+      // One person's requests queue here, so the limit below holds even when they arrive together.
+      await c.t.query('SELECT pg_advisory_xact_lock(hashtextextended($1,2))', [c.outlet.id + b.guest.phone]);
+      const waiting = (await c.t.query(`SELECT count(*)::int AS n FROM orders o JOIN checks k ON k.id=o.check_id WHERE k.outlet_id=$1 AND k.guest_phone=$2 AND k.status='open' AND o.status='pending' AND o.operation_id<>$3`, [c.outlet.id, b.guest.phone, b.operationId])).rows[0].n;
+      if (waiting >= 2) throw new ApiError(429, 'The restaurant still has to confirm your earlier orders. Please wait a moment.');
+      const o = await placeOrder(c, { ...b, guest: { ...b.guest, address: b.channel === 'delivery' ? b.guest.address : '' }, source: 'qr' });
+      return { id: o.id, kotNo: o.kotNo, status: o.status };
     });
   });
+  app.get('/v1/public/order/:slug/orders/:id', (req) => atLink(req, (c) => orderStatus(c, (req.params as { id: string }).id)));
+  app.post('/v1/public/order/:slug/orders/:id/feedback', (req) => atLink(req, (c) => feedback(c, (req.params as { id: string }).id, req.body)));
 }

@@ -6,6 +6,7 @@ import { type Db, scoped, type Tx } from './db';
 import { nextNumber, businessDate, type Scope } from './http';
 import { buildSample, type Sample, SAMPLE_STAFF } from './seed';
 import { ApiError } from './security';
+import { placeOrder } from './service';
 
 // These addresses are only sign-in names. No mail is sent to them.
 export const DEMO_DOMAIN = 'demo.tablebloom.in';
@@ -44,6 +45,9 @@ async function addLiveService(c: Scope) {
         [...at, order, d.id, name, size?.name ?? '', d.station, quantity, size?.pricePaise ?? d.price_paise, status, i]);
     }
   }
+  await t.query('INSERT INTO order_links(slug,organization_id,outlet_id,delivery) SELECT slug,organization_id,id,true FROM outlets WHERE id=$1', [outlet.id]);
+  const online = await placeOrder(c, { operationId: 'sample-online-order', source: 'qr', channel: 'delivery', note: 'Please ring the bell', guest: { name: 'Neha (sample)', phone: '9000000001', address: '4 Sample Colony, Jaipur' }, lines: [{ itemId: menu.get('Butter Chicken').id, quantity: 1, variant: 'Full', addons: [] }, { itemId: menu.get('Garlic Naan').id, quantity: 3, variant: '', addons: [] }] });
+  await t.query("UPDATE orders SET created_at=now()-interval '2 minutes' WHERE id=$1", [online.id]);
   await t.query(`UPDATE restaurant_tables SET assist='bill' WHERE id=$1`, [tables.get('7')]);
   for (const [i, g] of GUESTS.entries()) await t.query('INSERT INTO customers(organization_id,outlet_id,name,phone,visits,spent_paise,last_visit) VALUES($1,$2,$3,$4,$5,$6,now()-make_interval(days=>$7::int))', [...at, ...g, i * 3 + 1]);
   const past = (await t.query(`SELECT o.id,o.created_at FROM orders o JOIN checks c ON c.id=o.check_id WHERE o.outlet_id=$1 AND c.status='closed' ORDER BY o.created_at DESC LIMIT 60`, [outlet.id])).rows;
@@ -56,6 +60,7 @@ async function retire(t: Tx, org: string) {
   // Staff logins belong to one restaurant, so removing them affects nobody else.
   const members = (await t.query('SELECT user_id FROM memberships WHERE organization_id=$1', [org])).rows.map((r) => r.user_id as string);
   await t.query('DELETE FROM public_sites WHERE organization_id=$1', [org]);
+  await t.query('DELETE FROM order_links WHERE organization_id=$1', [org]);
   await t.query(`UPDATE outlets SET deleted_at=now(),slug='old-demo-'||id WHERE organization_id=$1`, [org]);
   await t.query('UPDATE organizations SET deleted_at=now() WHERE id=$1', [org]);
   await t.query('DELETE FROM memberships WHERE organization_id=$1', [org]);
@@ -85,7 +90,7 @@ export async function createDemo(db: Db, adminId: string | null, password = newD
       await t.query(`INSERT INTO audit_logs(organization_id,user_id,action,detail) VALUES($1,$2,'demo.create',$3)`, [org, adminId, JSON.stringify({ replaced: old ?? null })]);
       return (await t.query(`SELECT q.token FROM qr_codes q JOIN restaurant_tables r ON r.id=q.table_id WHERE q.outlet_id=$1 AND r.name='12'`, [outletId])).rows[0].token as string;
     });
-    return { name: 'Bloom Bistro', password: sample.password, logins: [['owner', 'Asha'], ...SAMPLE_STAFF].map(([role, name]) => ({ role: role!, name: name!, email: sample.email(role!) })), websitePath: `/restaurant/${sample.slug}`, guestPath: `/t/${token}` };
+    return { name: 'Bloom Bistro', password: sample.password, logins: [['owner', 'Asha'], ...SAMPLE_STAFF].map(([role, name]) => ({ role: role!, name: name!, email: sample.email(role!) })), websitePath: `/restaurant/${sample.slug}`, orderPath: `/order/${sample.slug}`, guestPath: `/t/${token}` };
   } finally {
     await lock.query('SELECT pg_advisory_unlock(727402)').then(() => lock.release(), () => lock.release(true));
   }

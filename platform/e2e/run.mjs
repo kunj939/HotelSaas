@@ -384,10 +384,43 @@ try {
     await enter(owner, 'owner@e2e.test', 'starting-pass-1'); await owner.getByText('Incorrect email or password.').waitFor();
     await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Tables' }).waitFor();
   }, 800, /status of 401/)));
+  await check('online order link: turned on, ordered from a phone, accepted at the counter', () => page(1280, (staff) => page(360, async (guest) => {
+    const fits = async (p, n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
+    await signIn(staff, 'owner'); await staff.getByRole('button', { name: 'Online order link' }).click(); const d = staff.getByRole('dialog');
+    await d.getByLabel('Take online orders').click(); await d.getByText('/order/bloom-bistro-demo').waitFor(); await d.getByLabel('Offer delivery too').click(); await d.getByText('at pickup or on delivery').waitFor(); await shot(staff, 'online-link');
+    await d.getByRole('button', { name: 'Close' }).click();
+    await guest.goto(`${WEB}/order/bloom-bistro-demo`); await guest.getByText('Order for pickup or delivery').waitFor(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click();
+    await guest.getByText('Delivery', { exact: true }).click(); await guest.getByLabel('Your name').fill('Kavya'); await guest.getByLabel('Mobile number').fill('123'); await guest.getByLabel('Delivery address').fill('7 Sample Lane, Jaipur');
+    await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByRole('alert').filter({ hasText: 'Enter a 10-digit mobile number' }).waitFor();
+    await guest.getByLabel('Mobile number').fill('9000000009'); await fits(guest, 'online order at 360'); await shot(guest, 'online-order-360');
+    await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
+    const card = staff.getByRole('region', { name: 'Guest orders' }); await card.getByText('Delivery, Kavya ordered online').waitFor(); await card.getByText('7 Sample Lane, Jaipur').waitFor(); await shot(staff, 'floor-1280');
+    await card.getByRole('button', { name: 'Accept' }).click(); await guest.getByText('Confirmed').waitFor(); await staff.getByRole('button', { name: /^Delivery, Kavya In the kitchen/ }).waitFor();
+    await staff.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^In the kitchen/ }).click(); assert.equal(await staff.getByRole('button', { name: /^Table 1 Free/ }).count(), 0, 'the filter hides free tables');
+    await staff.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^All/ }).click(); await staff.setViewportSize({ width: 360, height: 800 }); await fits(staff, 'tables at 360'); await shot(staff, 'floor-360');
+    await guest.goto(`${WEB}/order/not-a-restaurant`); await guest.getByText('This restaurant is not taking online orders right now.').waitFor();
+  }, 900, /status of (400|404)/)));
+  await check('a waiter call rings on any screen, repeats, and stops when answered', () => page(390, (staff) => page(360, async (guest) => {
+    const admin = new pg.Client(`postgres://postgres:postgres@127.0.0.1:${PG}/tb`); await admin.connect();
+    const token = (await admin.query("SELECT q.token FROM qr_codes q JOIN restaurant_tables t ON t.id=q.table_id WHERE t.name='8'")).rows[0].token; await admin.end();
+    await staff.addInitScript(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...x) { window.notes++; return start.apply(this, x); }; });
+    const notes = () => staff.evaluate(() => window.notes);
+    await signIn(staff, 'cashier'); await view(staff, 'Bills'); await staff.getByRole('button', { name: 'Sound on' }).waitFor(); assert.equal(await notes(), 0, 'silent before a call');
+    await guest.goto(`${WEB}/t/${token}`); await guest.getByRole('button', { name: 'Call waiter' }).click();
+    await staff.getByText('Table 8 wants a waiter').waitFor(); assert.equal(await notes(), 4, 'rings once at first');
+    await staff.waitForFunction(() => window.notes === 8, null, { timeout: 20000 });
+    assert.equal(await staff.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'header at 390'); await shot(staff, 'bell-390');
+    await view(staff, /^Tables/); await staff.getByRole('region', { name: 'Guest requests' }).getByRole('button', { name: 'Done' }).click(); await staff.getByRole('region', { name: 'Guest requests' }).waitFor({ state: 'detached' });
+    const last = await notes(); await staff.waitForTimeout(13000); assert.equal(await notes(), last, 'stops when answered');
+    await staff.getByRole('button', { name: 'Sound on' }).click(); await staff.reload(); await staff.getByRole('button', { name: 'Sound off' }).waitFor();
+  })));
   // Meta is not reachable here, so its two answers are filled in; the API side is covered by the API tests.
   await check('a bill goes to the guest in one click, or through WhatsApp', () => page(360, async (p) => {
     let sent; await p.route('**/bill-sending', (r) => r.fulfill({ json: { on: true } })); await p.route('**/invoices/*/send', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); });
+    // Today's list answers late, after yesterday's: it must not replace what was asked for last.
+    let first = true; await p.route('**/invoices?date=*', async (r) => { if (first) { first = false; await new Promise((ok) => setTimeout(ok, 1500)); } await r.continue(); });
     await signIn(p, 'cashier'); await view(p, 'Bills'); const y = new Date(Date.now() - 86_400_000); await p.getByLabel('Date').fill(`${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`);
+    await p.getByRole('row').filter({ hasText: 'SAMPLE/' }).first().waitFor(); await p.waitForTimeout(2000);
     await p.getByRole('row').filter({ hasText: 'SAMPLE/' }).first().getByRole('button', { name: 'View' }).click(); const d = p.getByRole('dialog');
     assert.ok(await d.getByRole('button', { name: 'Send bill' }).isDisabled(), 'needs a number first');
     await d.getByLabel('Send bill to mobile').fill('90000 00001'); assert.match(await d.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/919000000001\?text=/);

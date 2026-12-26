@@ -76,9 +76,11 @@ export function useLive(base: string) {
 export function useLoad<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  const latest = useRef(0);
   const reload = useCallback(async () => {
+    const mine = ++latest.current; // a slow older answer must not replace a newer one
     if (!path) return;
-    try { setData(await request<T>(path)); setError(''); } catch (e) { setError((e as Error).message); }
+    try { const got = await request<T>(path); if (mine === latest.current) { setData(got); setError(''); } } catch (e) { if (mine === latest.current) setError((e as Error).message); }
   }, [path]);
   useEffect(() => { void reload(); }, [reload]);
   return { data, error, reload };
