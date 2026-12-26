@@ -141,7 +141,7 @@ function ForecastPage() {
   return (
     <Page title="Next 7 days"><Problem text={error} />
       {data && (!next ? <Empty>This needs at least two weeks of bills. Come back after that.</Empty> : <>
-        <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <div><Table head={['Day', 'Expected bills', 'Expected sales', 'Based on']}>{data.days.map((d) => <tr key={d.date}><td className="font-semibold">{name(d.date)}</td>{d.bills === null ? <td colSpan={3} className="text-muted">Not enough past days</td> : <><td>{d.bills}</td><td className="font-semibold">{rupees(Math.round(d.sales! / 100) * 100)}</td><td className="text-muted">{d.basedOn} past days</td></>}</tr>)}</Table></div>
           <div><h2 className="mb-2 text-lg">Prepare for {name(next.date)}</h2>{next.dishes.map((d) => <p key={d.name} className="flex justify-between border-b border-line py-2"><span>{d.name}</span><b>{d.quantity}</b></p>)}</div>
         </div>

@@ -94,6 +94,17 @@ try {
         for (const i of await p.locator('main img:visible').all()) { await i.scrollIntoViewIfNeeded(); await i.evaluate((n) => n.decode()); }
       }
     })),
+    check('hero phone never covers what the counter screen says', () => page(1280, async (p) => {
+      for (const w of [768, 1024, 1280, 1366, 1440, 1920]) {
+        await p.setViewportSize({ width: w, height: 900 }); await p.goto(WEB);
+        const phone = await p.locator('[data-part=phone]').boundingBox();
+        for (const [n, text] of [[1, 'Main hall'], [7, 'Average bill'], [7, 'Sales by hour, pm']]) {
+          await p.getByRole('button', { name: new RegExp(`^Scene ${n}`) }).click();
+          const box = await p.getByRole('region', { name: 'Sample order' }).getByText(text).locator('visible=true').boundingBox();
+          assert.ok(box.x >= phone.x + phone.width + 8, `${text} at ${w}px`);
+        }
+      }
+    })),
     check('contact email is on the contact, help and privacy pages', () => page(1280, async (p) => {
       for (const url of ['/demo', '/help', '/privacy']) { await p.goto(WEB + url); await p.getByRole('main').getByRole('link', { name: 'support@tablebloom.in' }).waitFor(); }
     })),
@@ -312,12 +323,16 @@ try {
     await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Tables' }).waitFor();
   }, 800, /status of 401/)));
   await Promise.all([360, 768, 1280].map((w) => check(`every app screen fits at ${w}px`, () => page(w, async (p) => {
+    // Measure only after the screen's own data has arrived. The live-update stream never ends, so it is not counted.
+    let open = 0, last = Date.now(); const own = (r) => ['fetch', 'xhr'].includes(r.resourceType()) && !/stream|events/.test(r.url());
+    p.on('request', (r) => { if (own(r)) { open++; last = Date.now(); } }); for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => { if (own(r)) { open--; last = Date.now(); } });
+    const settled = async () => { await p.waitForTimeout(120); for (let i = 0; i < 100 && (open > 0 || Date.now() - last < 120); i++) await p.waitForTimeout(50); assert.ok(open <= 0, 'data must finish loading'); };
     await signIn(p, 'owner');
     for (const v of ['Kitchen', 'Bills', 'Reports', 'Menu', 'Stock', 'Customers', 'Expenses', 'Staff', 'Tables and QR', 'Settings', /^Tables$/]) {
-      await view(p, v); await p.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {});
+      await view(p, v); await settled();
       const fits = async (n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
       await fits(String(v));
-      for (const t of (await p.getByRole('navigation', { name: 'Sections' }).getByRole('button').all()).slice(1)) { await t.click(); await p.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {}); await fits(`${v}: ${await t.innerText()}`); }
+      for (const t of (await p.getByRole('navigation', { name: 'Sections' }).getByRole('button').all()).slice(1)) { await t.click(); await settled(); await fits(`${v}: ${await t.innerText()}`); }
     }
     await p.getByRole('button', { name: /^Table 3/ }).click(); await p.getByRole('button', { name: /Garlic Naan/ }).first().click();
     if (w < 1024) await p.getByRole('button', { name: 'View order, 1 not sent' }).click();

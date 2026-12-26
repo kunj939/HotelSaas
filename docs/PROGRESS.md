@@ -34,7 +34,7 @@ Read this first when resuming. Last updated 2026-12-26.
 |---|---|
 | API tests on real PostgreSQL | 51 of 51 pass |
 | Website logic | 6 of 6 pass |
-| Browser checks in Chrome | 25 of 25 pass |
+| Browser checks in Chrome | 26 of 26 pass |
 | Type check and builds | Pass |
 
 | Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |
@@ -43,7 +43,7 @@ Lighthouse ran against a local build, so the live site may score differently. No
 
 ## Website redesign
 
-On the local branch `redesign`, not pushed or deployed. It changes the public website, the shared fonts and colours, and the browser tests. The API, database, prices and addresses are unchanged. Colours and type live in `apps/web/src/app/globals.css`; the sample order in the hero and the sandbox share `src/lib/sim.ts`. Photo sources are in `MEDIA.md`.
+Live since 2026-12-26. It changed the public website, the shared fonts and colours, and the browser tests. The API, database, prices and addresses are unchanged. Colours and type live in `apps/web/src/app/globals.css`; the sample order in the hero and the sandbox share `src/lib/sim.ts`. Photo sources are in `MEDIA.md`.
 
 ## Database migrations
 

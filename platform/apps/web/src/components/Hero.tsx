@@ -11,7 +11,7 @@ const CART: Cart = { 'paneer-lababdar': 1, 'garlic-naan': 2, 'sweet-lassi': 2 };
 const TABLE = 12, ORDER = 45, BILL = 120;
 const DUE = totals(cartTotal(CART));
 // Sales before the sample evening starts, so the day looks like a day.
-const EARLIER = { sales: 4_218_000, bills: 68 };
+const EARLIER = { sales: 4_218_000, bills: 68, UPI: 2_512_000, Cash: 1_006_000, Card: 700_000 };
 
 const SCENES: [string, string][] = [
   ['Menu', 'A guest at table 12 picks dishes on their phone.'],
@@ -32,6 +32,9 @@ const STATES: Sim[] = (() => {
   return [free, free, placed, cooking, ready, served, reduce(served, { type: 'pay', table: TABLE, mode: 'UPI' })];
 })();
 const sales = (s: Sim) => EARLIER.sales + s.bills.reduce((n, b) => n + b.total, 0);
+
+const MODES = [['UPI', '#d94010'], ['Cash', '#2a78d6'], ['Card', '#b8860b']] as const;
+const paid = (s: Sim, mode: 'UPI' | 'Cash' | 'Card') => EARLIER[mode] + s.bills.filter((b) => b.mode === mode).reduce((n, b) => n + b.total, 0);
 
 type Props = { step: number; go: (n: number) => void };
 
@@ -65,7 +68,7 @@ export function HeroStage() {
   const control = step === last ? 'Replay' : playing ? 'Pause' : 'Play';
 
   return (
-    <div ref={ref} id="how-it-works" className="min-w-0 min-[1400px]:-mr-14">
+    <div ref={ref} id="how-it-works" className="min-w-0 xl:-mr-5 min-[1400px]:-mr-14">
       <section aria-label="Sample order" className="relative isolate">
         <Room />
         <Compact step={step} go={go} />
@@ -116,7 +119,7 @@ function Counter({ step, go }: Props) {
   return (
     <div className="relative hidden h-[590px] md:block">
       {/* Terminal */}
-      <div className="absolute top-7 right-4 left-[18.5%]">
+      <div className="absolute top-7 right-3.5 left-[142px]">
         <div className="relative z-10 rounded-[18px] bg-[linear-gradient(160deg,#3a3a3c,#1b1b1d_30%,#111)] p-[9px] shadow-[inset_0_1px_0_rgb(255_255_255/.25),0_30px_50px_-20px_rgb(74_38_16/.55)]">
           <div className="flex h-[400px] overflow-hidden rounded-[10px] bg-white text-[12px]">
             <Rail active={step === 6 ? 'chart' : step === 5 ? 'pos' : 'dining'} />
@@ -124,7 +127,7 @@ function Counter({ step, go }: Props) {
               <TopBar />
               <div className="flex min-h-0 flex-1">
                 <div className="min-w-0 flex-1 bg-surface p-3">{step === 6 ? <SalesView s={s} /> : <Floor s={s} />}</div>
-                <div className="w-[186px] shrink-0 border-l border-line p-3"><Side step={step} s={s} go={go} /></div>
+                <div className="w-[178px] shrink-0 border-l border-line p-3"><Side step={step} s={s} go={go} /></div>
               </div>
             </div>
           </div>
@@ -134,7 +137,8 @@ function Counter({ step, go }: Props) {
       </div>
 
       {/* Guest phone */}
-      <div className="absolute bottom-6 left-3 z-20 w-[190px]">
+      {/* The phone ends before the screen content starts: 8 + 184 is less than 142 + 9 (bezel) + 50 (rail). */}
+      <div data-part="phone" className="absolute bottom-6 left-2 z-20 w-[184px]">
         <PhoneShell><PhoneScreen step={step} go={go} /></PhoneShell>
         <div aria-hidden="true" className="mx-auto mt-[-2px] h-3 w-[88%] rounded-[50%] bg-[#4a2610]/45 blur-[6px]" />
       </div>
@@ -218,7 +222,7 @@ const Row = ({ a, b, strong }: { a: React.ReactNode; b: string; strong?: boolean
 /** The right-hand panel of the terminal. It always shows what the cashier would look at next. */
 function Side({ step, s, go }: Props & { s: Sim }) {
   if (step === 0 || step === 6) {
-    const recent = [...s.bills].reverse();
+    const recent = [...s.bills].reverse().slice(0, 2);
     return (
       <div key={step} className="enter">
         <p className="text-muted">Sales today</p>
@@ -226,6 +230,9 @@ function Side({ step, s, go }: Props & { s: Sim }) {
         <p className="text-muted">{EARLIER.bills + s.bills.length} bills</p>
         <p className="mt-4 mb-1 font-semibold">Last bills</p>
         {recent.map((b) => <p key={b.no} className={`flex justify-between border-t border-line py-2 ${b.no === BILL ? '-mx-1.5 rounded bg-[#dff3ea] px-1.5 font-semibold' : ''}`}><span>Bill {b.no}, table {b.table}</span><span>{formatPaise(b.total)}</span></p>)}
+        <p className="mt-5 font-semibold">Paid by</p>
+        <div aria-hidden="true" className="mt-2 flex h-2 gap-[2px]">{MODES.map(([m, c]) => <span key={m} className="first:rounded-l last:rounded-r transition-[width] duration-500" style={{ width: `${(paid(s, m) / sales(s)) * 100}%`, background: c }} />)}</div>
+        <div className="mt-2.5 space-y-1.5">{MODES.map(([m, c]) => <p key={m} className="flex items-center gap-2"><span className="size-2 rounded-sm" style={{ background: c }} />{m}<span className="ml-auto tabular-nums">{formatPaise(paid(s, m))}</span></p>)}</div>
       </div>
     );
   }
@@ -311,15 +318,16 @@ function PhoneScreen({ step, go }: Props) {
   if (step === 0) return <PhoneMenu action={<button onClick={() => go(1)} className="flex min-h-10 w-full items-center justify-between rounded-lg bg-brand-dark px-3 font-semibold text-white transition hover:bg-[#a92d0d]"><span>Place order</span><span>{formatPaise(cartTotal(CART))}</span></button>} />;
   const done = [0, 1, 2, 2, 3, 3, 4][step]!;
   return (
-    <div className="enter flex h-[376px] flex-col px-4 pb-4">
+    <div className="enter flex h-[376px] flex-col px-3.5 pb-4">
       <p className="mt-2 text-muted">Bloom Bistro, table {TABLE}</p>
       <p className="mt-1 font-display text-[19px] leading-tight font-extrabold tracking-tight">{['', 'Order sent', 'Order accepted', 'Being cooked', 'Ready to serve', 'Enjoy your meal', 'Paid. Thank you'][step]}</p>
-      <ol className="mt-4 space-y-3.5">
+      <ol className="mt-3.5 space-y-2.5">
         {['Sent', 'Accepted', 'Ready', 'Paid'].map((x, i) => (
           <li key={x} className="flex items-center gap-2.5"><span className={`grid size-5 place-items-center rounded-full transition-colors duration-500 ${i < done ? 'bg-ok text-white' : 'border border-ink/25'}`}>{i < done && <Icon name="check" className="size-3" />}</span><span className={i < done ? 'font-semibold' : 'text-muted'}>{x}</span></li>
         ))}
       </ol>
-      <div className="mt-auto space-y-1.5 border-t border-line pt-3">{lines(CART).map((l) => <Row key={l.id} a={<>{l.qty} {l.name}</>} b={formatPaise(l.amount)} />)}<div className="pt-1.5">{step === 6 ? <Row strong a="Paid with GST" b={formatPaise(DUE.total)} /> : <Row strong a="Total" b={formatPaise(cartTotal(CART))} />}</div></div>
+      <div aria-hidden="true" className="mt-auto mb-3 flex gap-1.5">{lines(CART).map((l) => <Image key={l.id} src={`/dishes/${l.id}.jpg`} alt="" width={104} height={104} className="h-10 min-w-0 flex-1 rounded-lg object-cover" />)}</div>
+      <div className="space-y-1.5 border-t border-line pt-3">{lines(CART).map((l) => <Row key={l.id} a={<>{l.qty} {l.name}</>} b={formatPaise(l.amount)} />)}<div className="pt-1.5">{step === 6 ? <Row strong a="Paid with GST" b={formatPaise(DUE.total)} /> : <Row strong a="Total" b={formatPaise(cartTotal(CART))} />}</div></div>
     </div>
   );
 }
@@ -331,8 +339,8 @@ export function PhoneMenu({ action }: { action?: React.ReactNode }) {
       <div aria-hidden="true" className="flex gap-3.5 border-b border-line px-3.5 font-semibold text-muted"><span className="border-b-2 border-brand pb-1.5 text-ink">Popular</span><span>Mains</span><span>Breads</span></div>
       <ul className="flex-1 px-3.5">
         {lines(CART).map((l) => (
-          <li key={l.id} className="flex items-center gap-2.5 border-b border-line py-2.5">
-            <Image src={`/dishes/${l.id}.jpg`} alt="" width={104} height={104} className="size-[52px] rounded-[10px] object-cover" />
+          <li key={l.id} className="flex items-center gap-2 border-b border-line py-2.5">
+            <Image src={`/dishes/${l.id}.jpg`} alt="" width={104} height={104} className="size-12 rounded-[10px] object-cover" />
             <span className="min-w-0 flex-1 leading-[1.35]"><b className="font-semibold">{l.name}</b><br /><span className="text-muted">{formatPaise(l.price)}</span></span>
             <span className="grid size-6 place-items-center rounded-md bg-[#ffe9e0] font-bold text-brand-dark">{l.qty}</span>
           </li>
