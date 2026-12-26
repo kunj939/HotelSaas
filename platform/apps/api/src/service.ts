@@ -309,14 +309,17 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     restaurant: { name: c.outlet.name, city: c.outlet.city, taxBp: c.outlet.tax_bp }, table: c.table.name, ordering: c.outlet.qr_ordering, ...(await readMenu(c, true)),
   })));
   app.post('/v1/public/tables/:token/orders', async (req) => {
-    const b = parse(z.object({ operationId, lines: lines.max(30, 'Order up to 30 different dishes at a time'), note: z.string().trim().max(300).default('') }), req.body);
+    const b = parse(z.object({ operationId, lines: lines.max(30, 'Order up to 30 different dishes at a time'), note: z.string().trim().max(300).default(''),
+      guest: z.object({ name: text('your name', 80), phone: mobile.refine((v) => v !== '', 'Enter a 10-digit mobile number') }).optional() }), req.body);
     await rateLimit(db, cfg, 'guest-order', `${(req.params as { token: string }).token}`, 20, 60);
     return atTable(req, async (c) => {
       if (!c.outlet.qr_ordering) throw new ApiError(403, 'Phone ordering is paused. Please order with the staff.');
       await c.t.query('SELECT 1 FROM restaurant_tables WHERE id=$1 FOR UPDATE', [c.table.id]);
       const waiting = (await c.t.query(`SELECT count(*)::int AS n FROM orders o JOIN checks k ON k.id=o.check_id WHERE k.table_id=$1 AND k.status='open' AND o.status='pending' AND o.operation_id<>$2`, [c.table.id, b.operationId])).rows[0].n;
       if (waiting >= 3) throw new ApiError(429, 'The staff still have to confirm your earlier orders. Please wait a moment.');
-      const o = await placeOrder(c, { ...b, tableId: c.table.id, channel: 'dine_in', source: 'qr' });
+      const o = await placeOrder(c, { ...b, guest: undefined, tableId: c.table.id, channel: 'dine_in', source: 'qr' });
+      // The first person to order is the guest on the bill. Staff can change it there.
+      if (b.guest) await c.t.query(`UPDATE checks SET guest_name=$2,guest_phone=$3 WHERE id=$1 AND status='open' AND guest_name IS NULL AND guest_phone IS NULL`, [o.checkId, b.guest.name, b.guest.phone]);
       return { id: o.id, kotNo: o.kotNo, status: o.status };
     });
   });

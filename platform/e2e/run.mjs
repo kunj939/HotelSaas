@@ -61,6 +61,7 @@ async function signIn(p, who) {
   await p.getByLabel('Email').fill(`${who}@bloom.test`); await p.getByLabel('Password').fill('bloom-demo-1234');
   await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForURL('**/app');
 }
+const hello = async (p, name, phone) => { await p.getByLabel('Your name').fill(name); await p.getByLabel('Mobile number').fill(phone); await p.getByRole('button', { name: 'See the menu' }).click(); };
 const shot = async (p, name, opts) => { if (shots) await p.screenshot({ path: path.join(shots, `${name}.png`), ...opts }); };
 // Screens that are not used all day sit under More.
 const view = async (p, name) => {
@@ -257,16 +258,18 @@ try {
     await chef.getByRole('heading', { name: 'Kitchen' }).waitFor();
     assert.ok(!(await tabs(chef)).includes('Bills') && !(await tabs(cashier)).includes('Staff'), 'roles must hide other screens');
 
+    await hello(guest, 'Ravi', '12345'); await guest.getByRole('alert').filter({ hasText: 'Enter a 10-digit mobile number' }).waitFor(); await shot(guest, 'guest-hello'); await hello(guest, 'Ravi', '98222 22222');
     await guest.getByRole('button', { name: 'Add Paneer Lababdar' }).click();
     await guest.getByRole('radio', { name: /Full/ }).check(); await guest.getByRole('button', { name: 'Add', exact: true }).last().click();
     await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'Add one Garlic Naan' }).click();
     await shot(guest, 'guest-menu');
     await guest.getByRole('button', { name: 'Place order, ₹400' }).click();
     await guest.getByText('Waiting for the restaurant to confirm').waitFor();
+    await guest.goto(`${WEB}/t/${token}`); await guest.getByText('Waiting for the restaurant to confirm').waitFor(); await guest.getByText('Ordering as Ravi').waitFor(); // scanning again
     await guest.getByRole('button', { name: 'Water' }).click(); await guest.getByText('Water has been requested.').waitFor();
 
     const alert = cashier.getByRole('region', { name: 'Guest orders' });
-    await alert.getByText('Table 7 ordered by phone').waitFor(); await cashier.getByText('Table 7: wants water').waitFor();
+    await alert.getByText('Table 7 ordered by phone').waitFor(); await alert.getByRole('link', { name: '9822222222' }).waitFor(); await cashier.getByText('Table 7: wants water').waitFor();
     await shot(cashier, 'app-floor');
     assert.equal(await chef.getByRole('listitem').filter({ hasText: 'Table 7' }).count(), 0, 'kitchen must not see an unaccepted order');
     await alert.getByRole('button', { name: 'Accept' }).click();
@@ -361,7 +364,7 @@ try {
     const farm = p.getByRole('row').filter({ hasText: 'Fresh Farm' }); await farm.getByRole('button', { name: 'Enter bill' }).click();
     await p.getByLabel('Ingredient').selectOption({ label: 'Curd' }); await p.getByLabel('Quantity in g').fill('2000'); await p.getByLabel('Price in rupees').fill('150');
     await p.getByRole('button', { name: 'Save bill of ₹150' }).click(); await farm.getByRole('cell', { name: '₹150' }).first().waitFor(); await shot(p, 'app-suppliers');
-    await view(p, /^Tables$/); await p.getByRole('button', { name: 'New takeaway' }).click();
+    await view(p, /^Tables$/); await p.getByRole('button', { name: 'New order' }).click();
     await p.getByRole('button', { name: /Dal Makhani/ }).click(); await p.getByRole('button', { name: /Send to kitchen/ }).click();
     await p.getByRole('button', { name: /^Bill ₹/ }).click(); const d = p.getByRole('dialog');
     await d.getByLabel('Mobile (optional)').fill('9876500000'); await d.getByText('Use 31 points for ₹31 off').click(); await shot(p, 'app-points');
@@ -406,7 +409,8 @@ try {
     await card.getByRole('button', { name: 'Accept' }).click(); await guest.getByText('Confirmed').waitFor(); await staff.getByRole('button', { name: /^Delivery, Kavya In the kitchen/ }).waitFor();
     await staff.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^In the kitchen/ }).click(); assert.equal(await staff.getByRole('button', { name: /^Table 1 Free/ }).count(), 0, 'the filter hides free tables');
     await staff.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^All/ }).click(); await staff.setViewportSize({ width: 360, height: 800 }); await fits(staff, 'tables at 360'); await shot(staff, 'floor-360');
-    await staff.getByRole('button', { name: 'New delivery' }).click(); await staff.getByLabel('Guest address').waitFor(); await fits(staff, 'new delivery at 360'); await shot(staff, 'pos-360');
+    await staff.getByRole('button', { name: 'New order' }).click(); assert.equal(await staff.getByLabel('Guest address').count(), 0, 'takeaway needs no address');
+    await staff.getByRole('group', { name: 'Order type' }).getByRole('button', { name: 'Delivery' }).click(); await staff.getByLabel('Guest address').waitFor(); await fits(staff, 'new delivery at 360'); await shot(staff, 'pos-360');
     await staff.getByRole('button', { name: 'Veg only' }).click(); await staff.getByRole('button', { name: /Butter Chicken/ }).waitFor({ state: 'detached' });
     await staff.getByRole('button', { name: /Garlic Naan/ }).click(); await staff.getByRole('button', { name: 'Send to kitchen, ₹60' }).click(); await staff.getByText('Enter a mobile number for delivery').waitFor(); assert.equal(await staff.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Guest phone');
     await staff.setViewportSize({ width: 1440, height: 900 }); await fits(staff, 'new delivery at 1440'); await shot(staff, 'pos-delivery-1440');
@@ -419,7 +423,7 @@ try {
     await staff.addInitScript(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...x) { window.notes++; return start.apply(this, x); }; });
     const notes = () => staff.evaluate(() => window.notes);
     await signIn(staff, 'cashier'); await view(staff, 'Bills'); await staff.getByRole('button', { name: 'Sound on' }).waitFor(); assert.equal(await notes(), 0, 'silent before a call');
-    await guest.goto(`${WEB}/t/${token}`); await guest.getByRole('button', { name: 'Call waiter' }).click();
+    await guest.goto(`${WEB}/t/${token}`); await guest.getByRole('button', { name: 'Just look at the menu' }).click(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByRole('heading', { name: 'Who is this order for?' }).waitFor(); await guest.getByRole('button', { name: 'Back to the menu' }).click(); await guest.getByRole('button', { name: 'Call waiter' }).click();
     await staff.getByText('Table 8 wants a waiter').waitFor(); assert.equal(await notes(), 4, 'rings once at first');
     await staff.waitForFunction(() => window.notes === 8, null, { timeout: 20000 });
     assert.equal(await staff.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'header at 390'); await shot(staff, 'bell-390');
@@ -449,7 +453,7 @@ try {
     await owner.getByRole('button', { name: /^Table 2 Ready/ }).click(); await owner.getByRole('button', { name: /^Bill ₹/ }).waitFor(); await shot(owner, 'pos-table-1280'); await owner.getByRole('button', { name: 'All tables' }).click();
     await view(owner, 'Kitchen'); await owner.getByText('Dal Makhani').first().waitFor(); await shot(owner, 'demo-kitchen');
     await view(owner, 'Reports'); await owner.getByText('Net sales').first().waitFor(); await shot(owner, 'demo-reports');
-    await owner.goto(/Guest menu, table 12: (\S+)/.exec(text)[1]); await owner.getByText('Paneer Lababdar').first().waitFor();
+    await owner.goto(/Guest menu, table 12: (\S+)/.exec(text)[1]); await hello(owner, 'Asha', '9000000002'); await owner.getByText('Paneer Lababdar').first().waitFor();
     await owner.goto(/Restaurant website: (\S+)/.exec(text)[1]); await owner.getByRole('heading', { level: 1, name: 'Bloom Bistro' }).waitFor();
   })));
   await Promise.all([360, 768, 1280].map((w) => check(`every app screen fits at ${w}px`, () => page(w, async (p) => {

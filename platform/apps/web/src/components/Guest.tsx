@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { normaliseMobile } from '@tablebloom/shared';
 import { describe, type ItemStatus, type Menu, type MenuItem, newOperation, request, RequestError, rupees } from '@/lib/client';
 import { Choose } from './app/Service';
 import { FoodMark } from './FoodMark';
@@ -7,6 +8,7 @@ import { Logo } from './Logo';
 
 interface Place extends Menu { restaurant: { name: string; city: string | null; taxBp: number; phone?: string | null }; table?: string; online?: { delivery: boolean }; ordering: boolean }
 interface Placed { id: string; kotNo: number; status: 'pending' | 'accepted' | 'rejected'; items: { name: string; variant: string; quantity: number; amount: number; status: ItemStatus }[]; rated: boolean }
+const ME = 'tb-me'; // this phone's own name and number
 interface Line { itemId: string; name: string; variant: string; addons: string[]; unit: number; quantity: number }
 
 function progress(o: Placed, online: boolean): string {
@@ -35,11 +37,14 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
   const [message, setMessage] = useState('');
   const [channel, setChannel] = useState<'takeaway' | 'delivery'>('takeaway');
   const [guest, setGuest] = useState({ name: '', phone: '', address: '' });
+  // At a table: ask who is ordering first, remember it on this phone, and let people look at the menu without it.
+  const [step, setStep] = useState<'ask' | 'look' | 'known'>('ask');
   const operation = useRef('');
 
   const load = useCallback(() => { setError(''); request<Place>(base).then(setPlace, (e: Error) => setError(e.message)); }, [base]);
   useEffect(() => {
     load();
+    try { const me = JSON.parse(localStorage.getItem(ME) ?? 'null') as { name: string; phone: string } | null; if (me?.name && me.phone) { setGuest((g) => ({ ...g, name: me.name, phone: me.phone })); setStep('known'); } } catch { /* ask again */ }
     try { setIds((JSON.parse(localStorage.getItem(key) ?? '[]') as { id: string; at: number }[]).filter((x) => Date.now() - x.at < 6 * 36e5)); } catch { /* no saved orders */ }
   }, [load, key]);
   useEffect(() => {
@@ -57,6 +62,15 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
   if (error) return <main className="grid min-h-dvh place-items-center p-6 text-center"><div><p className="text-lg">{error}</p><button className="btn mt-5" onClick={load}>Try again</button></div></main>;
   if (!place) return <main className="grid min-h-dvh place-items-center text-lg">Opening the menu</main>;
 
+  if (!online && place.ordering && step === 'ask') {
+    return (
+      <Welcome place={place} guest={guest} waiting={cart.length > 0} onLook={() => setStep('look')} onDone={(name, phone) => {
+        setGuest({ ...guest, name, phone }); setStep('known');
+        try { localStorage.setItem(ME, JSON.stringify({ name, phone })); } catch { /* asked again next time */ }
+      }} />
+    );
+  }
+
   const add = (i: MenuItem, variant = '', addons: string[] = []) => {
     setMessage('');
     const unit = (i.variants.find((v) => v.name === variant)?.pricePaise ?? i.pricePaise) + i.addons.filter((a) => addons.includes(a.name)).reduce((n, a) => n + a.pricePaise, 0);
@@ -72,7 +86,7 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
     };
     // Kept until an order is confirmed, so tapping again after a lost reply finds the same order.
     operation.current ||= newOperation();
-    const o = await request<{ id: string }>(`${base}/orders`, { operationId: operation.current, note, ...(online && { channel, guest }), lines: cart.map(({ itemId, quantity, variant, addons }) => ({ itemId, quantity, variant, addons })) }).catch((e) => { if (e instanceof RequestError && e.fields.orderId) track(e.fields.orderId); throw e; });
+    const o = await request<{ id: string }>(`${base}/orders`, { operationId: operation.current, note, ...(online ? { channel, guest } : { guest: { name: guest.name, phone: guest.phone } }), lines: cart.map(({ itemId, quantity, variant, addons }) => ({ itemId, quantity, variant, addons })) }).catch((e) => { if (e instanceof RequestError && e.fields.orderId) track(e.fields.orderId); throw e; });
     track(o.id); setCart([]); setNote('');
     return 'Order sent. The restaurant will confirm it.';
   });
@@ -84,6 +98,7 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
   return (
     <main className="mx-auto max-w-[640px] pb-10">
       <header className="bg-brand-dark px-5 py-7 text-white"><h1 className="text-3xl">{place.restaurant.name}</h1><p className="mt-1 text-lg">{place.table ? `Table ${place.table}` : `Order for pickup${place.online?.delivery ? ' or delivery' : ''}`}</p>
+        {!online && step === 'known' && <p className="text-white/85">Ordering as {guest.name}. <button className="min-h-11 font-semibold text-white underline underline-offset-4" onClick={() => setStep('ask')}>Change</button></p>}
         {!online && <div className="mt-5 grid grid-cols-3 gap-2">{([['waiter', 'Call waiter', 'A waiter has been called.'], ['water', 'Water', 'Water has been requested.'], ['bill', 'Get bill', 'The bill has been requested.']] as const).map(([k, l, r]) => <button key={k} disabled={busy} onClick={() => assist(k, r)} className="min-h-12 rounded-lg bg-white font-semibold text-ink">{l}</button>)}</div>}</header>
       <p role="status" className={message ? 'bg-soft px-5 py-3 font-semibold' : 'sr-only'}>{message}</p>
       {orders.length > 0 && <section className="px-5 pt-5"><h2 className="text-xl">Your orders</h2>{[...orders].reverse().map((o) => (
@@ -106,8 +121,32 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
           {channel === 'delivery' && <input aria-label="Delivery address" placeholder="Delivery address" required minLength={8} maxLength={300} autoComplete="street-address" value={guest.address} onChange={(e) => setGuest({ ...guest, address: e.target.value })} className="field" />}
         </form>}
         {online && message && <p role="alert" className="mb-3 rounded-lg bg-soft p-3 font-semibold">{message}</p>}
-        <button disabled={busy} {...(online ? { type: 'submit' as const, form: 'online-guest' } : { onClick: send })} className="btn w-full">{busy ? 'Sending' : `Place order, ${rupees(total)}`}</button><p className="mt-2 text-center text-sm text-muted">{place.restaurant.taxBp > 0 ? 'GST is added to the bill. ' : ''}{online ? (channel === 'delivery' ? 'Pay on delivery.' : 'Pay at pickup.') : 'Pay at the restaurant.'}</p></section>}
+        <button disabled={busy} {...(online ? { type: 'submit' as const, form: 'online-guest' } : { onClick: step === 'known' ? send : () => setStep('ask') })} className="btn w-full">{busy ? 'Sending' : `Place order, ${rupees(total)}`}</button><p className="mt-2 text-center text-sm text-muted">{place.restaurant.taxBp > 0 ? 'GST is added to the bill. ' : ''}{online ? (channel === 'delivery' ? 'Pay on delivery.' : 'Pay at pickup.') : 'Pay at the restaurant.'}</p></section>}
       {pick && <Choose item={pick} onClose={() => setPick(null)} onAdd={(v, a) => { add(pick, v, a); setPick(null); }} />}
+    </main>
+  );
+}
+
+/** The first thing a guest sees after scanning a table code. */
+function Welcome({ place, guest, waiting, onDone, onLook }: { place: Place; guest: { name: string; phone: string }; waiting: boolean; onDone: (name: string, phone: string) => void; onLook: () => void }) {
+  const [name, setName] = useState(guest.name);
+  const [phone, setPhone] = useState(guest.phone);
+  const [error, setError] = useState('');
+  return (
+    <main className="mx-auto max-w-[640px] pb-10">
+      <header className="bg-brand-dark px-5 py-10 text-white"><h1 className="text-3xl">{place.restaurant.name}</h1><p className="mt-1 text-lg">Table {place.table}</p></header>
+      <form className="space-y-4 px-5 pt-7" noValidate onSubmit={(e) => {
+        e.preventDefault(); const mobile = normaliseMobile(phone);
+        if (!name.trim()) setError('Enter your name'); else if (!/^[6-9]\d{9}$/.test(mobile)) setError('Enter a 10-digit mobile number'); else onDone(name.trim(), mobile);
+      }}>
+        <h2 className="text-2xl">{waiting ? 'Who is this order for?' : 'Welcome. Who is ordering?'}</h2>
+        <label className="block font-semibold">Your name<input required maxLength={80} autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} className="field mt-1.5 font-normal" /></label>
+        <label className="block font-semibold">Mobile number<input required type="tel" inputMode="tel" maxLength={20} autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setError(''); }} className="field mt-1.5 font-normal" /></label>
+        {error && <p role="alert" className="font-medium text-[#b42318]">{error}</p>}
+        <button className="btn w-full">{waiting ? 'Continue' : 'See the menu'}</button>
+        <p className="text-sm text-muted">{place.restaurant.name} uses these for your order and bill. <a className="link" href="/privacy" target="_blank" rel="noreferrer">Privacy</a></p>
+        <button type="button" className="link min-h-11" onClick={onLook}>{waiting ? 'Back to the menu' : 'Just look at the menu'}</button>
+      </form>
     </main>
   );
 }

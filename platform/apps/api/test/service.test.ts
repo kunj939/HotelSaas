@@ -286,6 +286,16 @@ describe('guest QR', () => {
     await ok('', url(9, `/orders/${o.id}/feedback`), { rating: 5 }, true);
     expect((await call('', url(9, `/orders/${o.id}/feedback`), { rating: 1 }, true)).status).toBe(409);
   });
+  it('puts the first guest on the bill, checks the number and never shows it to other phones', async () => {
+    const send = (guest?: object) => call('', url(14, '/orders'), { ...guestOrder(), ...(guest && { guest }) }, true);
+    expect((await send({ name: 'Ravi', phone: '12345' })).status).toBe(400); expect((await send({ name: '', phone: '9822222222' })).status).toBe(400);
+    const first = await send({ name: 'Ravi', phone: '+91 98222 22222' }), second = await send({ name: 'Asha', phone: '9833333333' });
+    expect([first.status, second.status]).toEqual([200, 200]);
+    const check = await checkAt(14); expect(check).toMatchObject({ guestName: 'Ravi', guestPhone: '9822222222' });
+    for (const path of ['', `/orders/${first.body.id}`, '/feedback']) expect(JSON.stringify((await call('', url(14, path), undefined, true)).body)).not.toMatch(/9822222222|Ravi/);
+    for (const o of [first, second]) await ok('captain', `/orders/${o.body.id}/decide`, { accept: false });
+    expect(await checkAt(14)).toBeUndefined();
+  });
   it('takes one answer per visit from the feedback code on the table', async () => {
     const state = async () => (await ok('', url(13, '/feedback'), undefined, true)).state;
     expect(await state()).toBe('none');
