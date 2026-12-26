@@ -6,8 +6,10 @@ import type { Config } from './config';
 import { type Db, scoped, type Tx } from './db';
 import { parse, uuid } from './http';
 import { adminRoutes } from './admin';
+import { alertDemo } from './alert';
 import { growthRoutes } from './growth';
 import { officeRoutes } from './office';
+import { paymentRoutes, PAYU_RETURN } from './payments';
 import { serviceRoutes } from './service';
 import { newPassword, setupRoutes } from './setup';
 import { ApiError, checkPassword, endSession, hashPassword, rateLimit, requireActor, startSession } from './security';
@@ -44,7 +46,7 @@ export function buildApp(cfg: Config, db: Db) {
     }
     if (req.method === 'OPTIONS') return reply.code(204).send();
     // Browsers always send Origin on cross-site writes, so this blocks CSRF together with the SameSite cookie.
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !allowed) throw new ApiError(403, 'This website is not allowed to do that.');
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !allowed && req.routeOptions.url !== PAYU_RETURN) throw new ApiError(403, 'This website is not allowed to do that.');
   });
 
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
@@ -70,8 +72,12 @@ export function buildApp(cfg: Config, db: Db) {
     await db.query(
       `INSERT INTO demo_leads(restaurant_name,owner_name,mobile,city,restaurant_type,outlets,preferred_time,consent_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
       [b.restaurantName, b.ownerName, b.mobile, b.city, b.restaurantType, b.outlets, b.preferredTime, CONSENT_VERSION]);
+    // The request is saved, so the visitor neither waits for WhatsApp nor sees its errors.
+    void alertDemo(cfg, b).catch((e: Error) => req.log.error({ reason: e.message }, 'demo alert was not sent'));
     return reply.code(201).send({ ok: true });
   });
+
+  paymentRoutes(app, cfg, db);
 
   app.post('/v1/auth/login', async (req, reply) => {
     const b = parse(loginSchema, req.body);

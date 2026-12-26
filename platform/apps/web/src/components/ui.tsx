@@ -27,7 +27,7 @@ export function PlanCards() {
             <p className="mt-2 min-h-12 text-muted">{FOR[p.code]}</p>
             <p className="mt-6 flex items-baseline gap-2"><span className="font-display text-[3.25rem] leading-none font-extrabold tracking-[-0.045em]">{formatPaise(p.monthlyPaise)}</span><span className="text-muted">/ month</span></p>
             <p className="mt-3 text-[15px] text-muted">Per outlet. {formatPaise(p.annualPaise)} when billed for a year.</p>
-            <Link href="/demo" className={`mt-7 ${main ? 'btn' : 'btn-line'}`}>Book a demo<span className="sr-only"> of {p.name}</span></Link>
+            <Link href={`/buy?plan=${p.code}`} className={`mt-7 ${main ? 'btn' : 'btn-line'}`}>Buy {p.name}</Link>
             <p className="mt-8 font-semibold">{p.includes ? `Everything in ${getPlan(p.includes).name}, and` : p.summary}</p>
             <ul className="mt-4 space-y-3">
               {live.slice(0, SHOWN).map((f) => <li key={f} className="flex gap-3"><Icon name="check" className="mt-0.5 size-5 text-brand-dark" />{FEATURES[f].label}</li>)}

@@ -11,6 +11,21 @@ const schema = z.object({
   WEB_ORIGINS: z.string().default('http://localhost:3000').transform((v) => v.split(',').map((s) => s.trim()).filter(Boolean)),
   /** Reverse proxies in front of the API. Render adds one. Used to find the caller's address. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /** PayU, for plan payments. Off until both the key and the salt are set. Anything but `live` uses PayU's test system. */
+  PAYU_KEY: z.string().trim().default(''),
+  PAYU_SALT: z.string().trim().default(''),
+  PAYU_MODE: z.string().default('').transform((v): 'live' | 'test' => (v.trim().toLowerCase() === 'live' ? 'live' : 'test')),
+  /** The name on the PayU account, shown to buyers when it is not TableBloom. */
+  PAYU_MERCHANT_NAME: z.string().trim().max(80).default(''),
+  /** Only for automated tests: a stand-in for PayU. */
+  PAYU_STANDIN_URL: z.string().default(''),
+  /** WhatsApp alert for demo requests. Off until the token, phone ID and receiving number are all set. */
+  WHATSAPP_TOKEN: z.string().trim().default(''),
+  WHATSAPP_PHONE_ID: z.string().trim().default(''),
+  /** Private: the number that receives alerts. Ten digits are taken as an Indian number. */
+  DEMO_ALERT_TO: z.string().default('').transform((v) => v.replace(/\D+/g, '')).transform((d) => (d.length === 10 ? `91${d}` : d)),
+  WHATSAPP_TEMPLATE: z.string().trim().default('').transform((v) => v || 'demo_request'),
+  WHATSAPP_TEMPLATE_LANGUAGE: z.string().trim().default('').transform((v) => v || 'en'),
 });
 export type Config = z.output<typeof schema>;
 

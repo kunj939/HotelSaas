@@ -24,6 +24,8 @@ Read this first when resuming. Last updated 2026-12-26.
 | Suppliers, supplier bills and balances | Done |
 | Loyalty points, WhatsApp bill sharing, restaurant website | Done |
 | Several outlets, profit by dish, forecast, insights | Done |
+| Plan payments through PayU, or by UPI with a reference; the team approves in `/admin` | Built and tested against a stand-in for PayU. Needs the PayU key and salt; no real or PayU test payment made yet. Autopay is not built |
+| WhatsApp alert for demo requests | Built and tested against a stand-in for Meta. Off until set up on Render; no real message sent yet |
 | Team screen `/admin`: add restaurants, reset owner passwords, demo requests | Done |
 | Password change for everyone; managers can reset staff | Done |
 | `render.yaml`, `Dockerfile`, `docker-compose.yml` | Written, **not run** |
@@ -32,9 +34,9 @@ Read this first when resuming. Last updated 2026-12-26.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 51 of 51 pass |
+| API tests on real PostgreSQL | 62 of 62 pass |
 | Website logic | 6 of 6 pass |
-| Browser checks in Chrome | 26 of 26 pass |
+| Browser checks in Chrome | 28 of 28 pass |
 | Type check and builds | Pass |
 
 | Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |
@@ -47,7 +49,7 @@ Live since 2026-12-26. It changed the public website, the shared fonts and colou
 
 ## Database migrations
 
-`0001_foundation.sql`, `0002_operations.sql` and `0003_growth.sql`, each with a script in `rollback/`. Roll back in reverse order. 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
+`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql` and `0004_plan_payments.sql`, each with a script in `rollback/`. Roll back in reverse order. 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
 
 ## Not built
 
@@ -56,7 +58,7 @@ Shown as "Coming later" on the pricing page:
 - **Delivery integrations:** need partner approval from Swiggy and Zomato.
 - **Priority support:** needs people and promised hours, not code.
 
-Also missing: restaurants signing up by themselves, "forgot password" by email, plan limits and online renewal, dish photos, table sessions or PIN, cash shifts.
+Also missing: restaurants signing up by themselves, "forgot password" by email, plan limits, automatic renewal, dish photos, table sessions or PIN, cash shifts.
 
 ## Decisions waiting for the owner
 
@@ -72,7 +74,7 @@ Also missing: restaurants signing up by themselves, "forgot password" by email, 
 - Insights use fixed rules, not AI, so they are named "Business insights".
 - The forecast is an average of past weekdays. Its accuracy has not been measured.
 - Every plan can use every feature: plan limits are not enforced yet.
-- UPI and card payments are recorded, not collected.
+- UPI and card payments from guests are recorded, not collected. Plan payments go to TableBloom's PayU account or UPI ID.
 - One GST rate per outlet and one recipe per dish.
 - A table's QR code works until it is replaced, so a guest who has left could still send an order. Staff must accept each one.
 - The live domain must not move until the checklist in `DEPLOYMENT.md` is complete.

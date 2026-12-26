@@ -44,6 +44,44 @@ Sign in at `/login` with it. It opens `/admin`, where you add restaurants.
 
 **4. Confirm the caller address.** Requests pass through Vercel and then Render. Check that two people on different networks get separate rate limits. If not, adjust `TRUST_PROXY_HOPS`; never trust more proxies than there are.
 
+## Taking plan payments
+
+Deploy the API on Render first (it adds two tables), then the website. Until a method is set up, the payment page asks visitors to book a demo.
+
+**PayU:**
+
+1. On Render, under the API's Environment, set `PAYU_KEY` and `PAYU_SALT` from the PayU dashboard. The old site kept them in `public/api/config.local.php` on Hostinger. Never put them in Git or in Vercel.
+2. Leave `PAYU_MODE` as `test` with PayU's test key first, and make one payment. `/admin` marks it as a test and it cannot start a plan.
+3. Set the live key and salt with `PAYU_MODE=live`.
+4. If the account is in another business name, set `PAYU_MERCHANT_NAME`. If it also serves another website, ask PayU to allow `tablebloom.in`, and do not replace that website's webhook.
+5. Otherwise add this webhook in the PayU dashboard for success and failure: `https://tablebloom.in/v1/payu/return?webhook=1`. It records payments when a buyer closes the browser early. Without it, use "Check with PayU" in `/admin`.
+
+**UPI without PayU:** sign in to `/admin`, open Payments and save your UPI ID. Approve a payment only after you see its reference and amount in your bank account.
+
+## WhatsApp alert for demo requests
+
+Optional. Each demo request can also be sent to one private WhatsApp number through Meta's Cloud API. The number is never sent to the website. Keep it out of this repository too: set it only on Render. Requests are always saved under `/admin`, even when an alert fails.
+
+1. At developers.facebook.com create a Business app and add WhatsApp. Its API Setup page shows a test sending number and its **Phone number ID**. Add the receiving number there and confirm the code.
+2. In WhatsApp Manager create a **Utility** template named `demo_request`, language English (`en`), with this body, and wait for approval:
+
+   ```
+   New TableBloom demo request.
+   Restaurant: {{1}}
+   Name: {{2}}
+   Mobile: {{3}}
+   City: {{4}}
+   Type: {{5}}
+   Outlets: {{6}}
+   Preferred time: {{7}}
+   Please call to confirm.
+   ```
+3. Create a system user token with `whatsapp_business_messaging`. The token on the API Setup page is only for a first try. Note when the token expires: alerts stop then.
+4. On Render, under the API's Environment, set `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` and `DEMO_ALERT_TO`, then deploy the latest commit. `WHATSAPP_TEMPLATE` and `WHATSAPP_TEMPLATE_LANGUAGE` are needed only if yours differ from `demo_request` and `en`.
+5. Send a demo request on the website. If nothing arrives, look for "demo alert was not sent" in the Render logs; it gives Meta's error code.
+
+Meta may charge for template messages. Check its current price list. To turn alerts off, clear `DEMO_ALERT_TO`.
+
 ## Before pointing tablebloom.in at Vercel
 
 The new site replaces the PHP app; the two do not run together. Test on the free Vercel address first.

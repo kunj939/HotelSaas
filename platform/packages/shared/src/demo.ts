@@ -14,15 +14,17 @@ export function normaliseMobile(input: string): string {
   return d;
 }
 
-const text = (label: string, max: number) =>
+export const required = (label: string, max: number) =>
   z.string().trim().min(2, `Enter ${label}`).max(max, `Keep ${label} under ${max} characters`);
 
+export const mobileField = z.string().max(30).transform(normaliseMobile)
+  .refine((v) => /^[6-9]\d{9}$/.test(v), 'Enter a 10-digit Indian mobile number');
+
 export const demoRequestSchema = z.object({
-  restaurantName: text('your restaurant name', 120),
-  ownerName: text('your name', 80),
-  mobile: z.string().max(30).transform(normaliseMobile)
-    .refine((v) => /^[6-9]\d{9}$/.test(v), 'Enter a 10-digit Indian mobile number'),
-  city: text('your city', 80),
+  restaurantName: required('your restaurant name', 120),
+  ownerName: required('your name', 80),
+  mobile: mobileField,
+  city: required('your city', 80),
   restaurantType: z.enum(RESTAURANT_TYPES, 'Choose a restaurant type'),
   outlets: z.coerce.number('Enter the number of outlets').int('Enter a whole number').min(1, 'Enter at least 1 outlet').max(5000, 'Enter a number up to 5000'),
   preferredTime: z.enum(DEMO_SLOTS, 'Choose a time'),

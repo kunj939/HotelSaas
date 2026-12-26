@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIN_MONTHLY_PAISE, PLANS, planFeatures } from '@tablebloom/shared';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
@@ -37,7 +38,7 @@ beforeAll(async () => {
   await boot.end();
   root = new pg.Pool({ connectionString: `postgres://postgres:postgres@127.0.0.1:${port}/tb`, max: 2 });
   db = createPool(`postgres://tb:tb@127.0.0.1:${port}/tb`);
-  expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql']);
+  expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql']);
 
   const org = async (name: string) => (await root.query('INSERT INTO organizations(name) VALUES($1) RETURNING id', [name])).rows[0].id as string;
   const outlet = async (o: string, slug: string) => (await root.query('INSERT INTO outlets(organization_id,slug,name) VALUES($1,$2,$2) RETURNING id', [o, slug])).rows[0].id as string;
@@ -116,6 +117,166 @@ describe('demo requests', () => {
   });
 });
 
+describe('demo alert on WhatsApp', () => {
+  const env = { NODE_ENV: 'test', DATABASE_URL: 'unused', APP_SECRET: 'x'.repeat(32), WEB_ORIGINS: ORIGIN };
+  const on = { ...env, WHATSAPP_TOKEN: 'secret-token', WHATSAPP_PHONE_ID: '1234', DEMO_ALERT_TO: '90000 00001' };
+  const send = async (settings: NodeJS.ProcessEnv, answer: () => Promise<Response>, payload: object = lead) => {
+    const calls = vi.fn((_url: string, _init: RequestInit) => answer());
+    vi.stubGlobal('fetch', calls);
+    const a = buildApp(loadConfig(settings), db);
+    try { return { res: await a.inject({ method: 'POST', url: '/v1/demo-requests', payload, headers: { origin: ORIGIN } }), calls }; }
+    finally { await a.close(); vi.unstubAllGlobals(); }
+  };
+  const ok = async () => new Response('{}', { status: 200 });
+
+  it('sends the lead to the private number and does not reveal it', async () => {
+    const { res, calls } = await send(on, ok, { ...lead, restaurantName: 'Bloom\n  Bistro' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toEqual({ ok: true });
+    expect(calls).toHaveBeenCalledTimes(1);
+    const [url, init] = calls.mock.calls[0]!, body = JSON.parse(init.body as string);
+    expect(url).toBe('https://graph.facebook.com/v27.0/1234/messages');
+    expect(body.to).toBe('919000000001');
+    expect(body.template.name).toBe('demo_request');
+    expect(body.template.components[0].parameters.map((p: { text: string }) => p.text))
+      .toEqual(['Bloom Bistro', 'Asha', '9876543210', 'Jaipur', 'Cafe', '2', 'Evening (4 to 7 pm)']);
+  });
+  it('keeps the request when WhatsApp refuses, is down or never answers', async () => {
+    for (const answer of [async () => new Response('{"error":{"code":190}}', { status: 401 }), () => Promise.reject(new Error('offline')), () => new Promise<Response>(() => {})]) {
+      await root.query('TRUNCATE rate_events, demo_leads');
+      expect((await send(on, answer)).res.statusCode).toBe(201);
+      expect((await root.query('SELECT 1 FROM demo_leads')).rowCount).toBe(1);
+    }
+  });
+  it('sends nothing for bots, for refused requests or when it is not set up', async () => {
+    expect((await send(on, ok, { ...lead, website: 'http://spam.test' })).calls).not.toHaveBeenCalled();
+    expect((await send(on, ok, { ...lead, mobile: '12345' })).calls).not.toHaveBeenCalled();
+    expect((await send({ ...on, DEMO_ALERT_TO: '' }, ok)).calls).not.toHaveBeenCalled();
+  });
+});
+
+describe('plan payments by UPI', () => {
+  const buy = { plan: 'growth', months: 12, restaurantName: 'Bloom Bistro', ownerName: 'Asha', mobile: '98765 43210', email: 'Asha@Bloom.test', city: 'Jaipur', utr: ' 4123 4567 8901 ', amountPaise: 1 };
+  const as = (cookie: string) => (url: string, payload: object) => post(url, payload, { cookie });
+  const waiting = async () => (await root.query(`SELECT id FROM plan_payments WHERE status='pending'`)).rows[0].id as string;
+  const newcomer = { name: 'Paid Place', city: 'Pune', slug: 'paid-place', ownerName: 'Ravi', ownerEmail: 'ravi@paid.test', password: 'long-enough-pass', tables: 1, plan: 'basic' };
+  let admin: ReturnType<typeof as>, adminCookie: string;
+  beforeAll(async () => { adminCookie = await signIn('admin@tb.test'); admin = as(adminCookie); });
+  beforeEach(async () => { await root.query('TRUNCATE plan_payments, platform_settings'); expect((await admin('/v1/admin/payment-settings', { id: 'TableBloom@okaxis', name: '' })).statusCode).toBe(200); });
+
+  it('takes no payment until the team has set a UPI ID', async () => {
+    expect((await get('/v1/payment-info')).json()).toEqual({ payu: null, upi: { id: 'tablebloom@okaxis', name: 'TableBloom' } });
+    await admin('/v1/admin/payment-settings', { id: '', name: '' });
+    expect((await get('/v1/payment-info')).json()).toEqual({ payu: null, upi: null });
+    expect((await post('/v1/plan-payments', buy)).statusCode).toBe(503);
+    expect((await admin('/v1/admin/payment-settings', { id: 'not a upi id', name: '' })).statusCode).toBe(400);
+  });
+  it('takes the amount from the price list and counts a reference once', async () => {
+    expect((await post('/v1/plan-payments', buy)).statusCode).toBe(201);
+    expect((await root.query('SELECT amount_paise,reference,status FROM plan_payments')).rows).toEqual([{ amount_paise: 1_798_800, reference: '412345678901', status: 'pending' }]);
+    expect((await post('/v1/plan-payments', buy)).statusCode).toBe(409);
+    expect((await admin(`/v1/admin/payments/${await waiting()}/reject`, {})).statusCode).toBe(200);
+    expect((await post('/v1/plan-payments', buy)).statusCode).toBe(201);
+    expect((await post('/v1/plan-payments', { ...buy, utr: '12', months: 6 })).json().fields).toHaveProperty('utr');
+  });
+  it('hides payments and settings from everyone but the team', async () => {
+    await post('/v1/plan-payments', buy);
+    const cookie = await signIn('owner@a.test'), owner = as(cookie), id = await waiting();
+    expect((await get('/v1/admin/payments')).statusCode).toBe(401);
+    expect((await get('/v1/admin/payments', cookie)).statusCode).toBe(404);
+    expect((await owner('/v1/admin/payment-settings', { id: 'thief@okaxis', name: '' })).statusCode).toBe(404);
+    expect((await owner(`/v1/admin/payments/${id}/approve`, { organizationId: orgA, outletId: outletA1 })).statusCode).toBe(404);
+    expect((await owner(`/v1/admin/payments/${id}/reject`, {})).statusCode).toBe(404);
+    expect((await get('/v1/admin/payments', adminCookie)).json()).toMatchObject({ payments: [{ id, status: 'pending' }] });
+  });
+  it('starts a paid plan for a new restaurant, and only once', async () => {
+    await post('/v1/plan-payments', buy);
+    const id = await waiting();
+    const added = await admin('/v1/admin/restaurants', { ...newcomer, paymentId: id });
+    expect(added.statusCode).toBe(200);
+    const { rows } = await root.query(`SELECT plan_code,status,agreed_monthly_paise,current_period_end=(current_date+interval '12 months')::date AS year FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
+    expect(rows).toEqual([{ plan_code: 'growth', status: 'active', agreed_monthly_paise: 149_900, year: true }]);
+    // The second try fails as a whole: no restaurant is left behind.
+    expect((await admin('/v1/admin/restaurants', { ...newcomer, slug: 'paid-again', ownerEmail: 'again@paid.test', paymentId: id })).statusCode).toBe(409);
+    expect((await root.query(`SELECT 1 FROM users WHERE email='again@paid.test'`)).rowCount).toBe(0);
+  });
+  it('adds time after the days left, once, and only to an outlet of that restaurant', async () => {
+    await root.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) VALUES($1,$2,'basic','trial',99900,current_date+10)`, [orgA, outletA1]);
+    await post('/v1/plan-payments', { ...buy, plan: 'basic', months: 1 });
+    const url = `/v1/admin/payments/${await waiting()}/approve`;
+    expect((await admin(url, { organizationId: orgA, outletId: outletB1 })).statusCode).toBe(404);
+    const codes = (await Promise.all([1, 2].map(() => admin(url, { organizationId: orgA, outletId: outletA1 })))).map((r) => r.statusCode).sort();
+    expect(codes).toEqual([200, 409]);
+    const { rows } = await root.query(`SELECT status,current_period_end=(current_date+10+interval '1 month')::date AS right_day FROM subscriptions WHERE outlet_id=$1`, [outletA1]);
+    expect(rows).toEqual([{ status: 'active', right_day: true }]);
+  });
+});
+
+describe('plan payments through PayU', () => {
+  const buyer = { plan: 'growth', months: 1, restaurantName: 'Bloom Bistro', ownerName: 'Asha D’Souza 2', mobile: '98765 43210', email: 'asha@bloom.test', city: 'Jaipur', amountPaise: 1 };
+  const env = { NODE_ENV: 'test', DATABASE_URL: 'unused', APP_SECRET: 'x'.repeat(32), WEB_ORIGINS: ORIGIN, PAYU_KEY: 'key1', PAYU_SALT: 'salt1', PAYU_MODE: 'live' };
+  const sha = (s: string) => createHash('sha512').update(s).digest('hex');
+  let answer: (txnid: string) => object, asked: string[], shop: ReturnType<typeof buildApp>;
+  const using = (extra: object = {}) => { shop = buildApp(loadConfig({ ...env, ...extra }), db); };
+  const start = async () => (await shop.inject({ method: 'POST', url: '/v1/plan-payments/payu', payload: buyer, headers: { origin: ORIGIN } })).json() as { action: string; fields: Record<string, string> };
+  // As PayU's page sends it: another website's origin and a form body claiming success.
+  const comeBack = (txnid: string, query = '') => shop.inject({ method: 'POST', url: '/v1/payu/return' + query, headers: { origin: 'https://secure.payu.in', 'content-type': 'application/x-www-form-urlencoded' }, payload: new URLSearchParams({ txnid, status: 'success', amount: '1499.00' }).toString() });
+  const statuses = async () => (await root.query('SELECT status FROM plan_payments ORDER BY created_at')).rows.map((r) => r.status);
+  const says = (status: string, amt = '1499.00') => (txnid: string) => ({ status: 1, transaction_details: { [txnid]: { status, amt, mihpayid: 403993715 } } });
+  beforeEach(async () => {
+    await root.query('TRUNCATE plan_payments, platform_settings'); asked = []; using();
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const f = init.body as URLSearchParams, txnid = f.get('var1')!; asked.push(url);
+      expect(f.get('hash')).toBe(sha(`key1|verify_payment|${txnid}|salt1`));
+      return new Response(JSON.stringify(answer(txnid)));
+    });
+  });
+  afterEach(async () => { vi.unstubAllGlobals(); await shop.close(); });
+
+  it('signs the listed price and never sends the salt', async () => {
+    const { action, fields: f } = await start();
+    expect(action).toBe('https://secure.payu.in/_payment');
+    expect(f).toMatchObject({ amount: '1499.00', productinfo: 'TableBloom Growth 1 month', firstname: 'Asha DSouza', phone: '9876543210', surl: ORIGIN + '/v1/payu/return' });
+    expect(f.txnid).toMatch(/^TB[0-9a-f]{20}$/);
+    expect(f.hash).toBe(sha(`key1|${f.txnid}|1499.00|TableBloom Growth 1 month|Asha DSouza|asha@bloom.test|||||||||||salt1`));
+    expect(JSON.stringify(f)).not.toContain('salt1');
+    expect(await statuses()).toEqual(['started']);
+    expect((await get('/v1/payment-info')).json().payu).toBeNull();
+    expect((await post('/v1/plan-payments/payu', buyer)).statusCode).toBe(503);
+  });
+  it('believes PayU, not the browser', async () => {
+    const { txnid } = (await start()).fields;
+    answer = says('failure');
+    expect((await comeBack(txnid!)).headers.location).toBe('/buy?payment=failed');
+    answer = says('success', '1.00');
+    expect((await comeBack(txnid!)).headers.location).toBe('/buy?payment=pending');
+    answer = () => ({ status: 0, transaction_details: {} });
+    expect((await comeBack(txnid!)).headers.location).toBe('/buy?payment=pending');
+    expect(await statuses()).toEqual(['failed']);
+    // A late success is still recorded, once, and PayU is not asked again.
+    answer = says('success');
+    const done = await comeBack(txnid!); expect(done.statusCode).toBe(303); expect(done.headers.location).toBe('/buy?payment=success');
+    const calls = asked.length; expect((await comeBack(txnid!, '?webhook=1')).json()).toEqual({ ok: true });
+    expect(asked).toHaveLength(calls); expect(await statuses()).toEqual(['paid']);
+    expect((await comeBack('TB' + '0'.repeat(20))).headers.location).toBe('/buy?payment=failed');
+  });
+  it('uses real payments only, and lets the team look up an unfinished one', async () => {
+    const cookie = await signIn('admin@tb.test'), admin = (url: string, payload: object) => shop.inject({ method: 'POST', url, payload, headers: { origin: ORIGIN, cookie } });
+    const place = (paymentId: string, n: string) => ({ name: 'PayU Place', city: 'Pune', slug: 'payu-place-' + n, ownerName: 'Ravi', ownerEmail: `ravi${n}@payu.test`, password: 'long-enough-pass', tables: 1, paymentId });
+    const id = async () => (await root.query('SELECT id FROM plan_payments ORDER BY created_at DESC LIMIT 1')).rows[0].id as string;
+    answer = says('success');
+    await start(); const real = await id();
+    expect((await admin('/v1/admin/restaurants', place(real, 'a'))).statusCode).toBe(409);
+    expect((await admin(`/v1/admin/payments/${real}/check`, {})).json()).toEqual({ result: 'success' });
+    expect((await admin(`/v1/admin/payments/${real}/reject`, {})).statusCode).toBe(409);
+    expect((await admin('/v1/admin/restaurants', place(real, 'a'))).statusCode).toBe(200);
+    await shop.close(); using({ PAYU_MODE: 'test' });
+    const { action, fields } = await start(); expect(action).toBe('https://test.payu.in/_payment');
+    await comeBack(fields.txnid!); expect(await statuses()).toEqual(['approved', 'paid']);
+    expect((await admin('/v1/admin/restaurants', place(await id(), 'b'))).statusCode).toBe(409);
+  });
+});
+
 describe('caller address', () => {
   it('ignores a spoofed X-Forwarded-For entry behind one proxy', async () => {
     const proxied = buildApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: 'unused', APP_SECRET: 'x'.repeat(32), TRUST_PROXY_HOPS: '1' }), db);
@@ -185,7 +346,7 @@ describe('tenant isolation', () => {
 describe('migrations', () => {
   it('can run again, and can be rolled back and reapplied', async () => {
     expect(await migrate(db, MIGRATIONS)).toEqual([]);
-    for (const f of ['0003_growth.sql', '0002_operations.sql', '0001_foundation.sql']) await db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
-    expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql']);
+    for (const f of ['0004_plan_payments.sql', '0003_growth.sql', '0002_operations.sql', '0001_foundation.sql']) await db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
+    expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql']);
   });
 });

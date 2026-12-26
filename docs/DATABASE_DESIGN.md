@@ -38,6 +38,10 @@ Superusers bypass row-level security. The API refuses to start in production wit
 
 `qr_codes` has no row-level security, because a guest's code is looked up before the tenant is known.
 
+## Built (0004_plan_payments)
+
+`plan_payments` holds each PayU attempt and each UPI reference until the team uses it for a restaurant. A PayU row becomes `paid` only from PayU's own answer. `platform_settings` holds TableBloom's own UPI ID. Both are read only by the team and only add to the schema.
+
 ## Built (0003_growth)
 
 | Table or column | Key rule |

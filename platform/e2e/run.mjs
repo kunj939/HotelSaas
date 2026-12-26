@@ -3,7 +3,9 @@
 //   node e2e/run.mjs        env: SHOTS=<folder for screenshots>
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,6 +17,20 @@ const root = path.join(import.meta.dirname, '..');
 const shots = process.env.SHOTS;
 const WEB = 'http://127.0.0.1:3100', API = 'http://127.0.0.1:4100', PG = 54329;
 const children = [], results = [];
+// A stand-in for PayU: a page with Pay and Cancel buttons, and the lookup the API makes afterwards.
+const PAYU = 'http://127.0.0.1:4199', payments = new Map(), sha = (s) => createHash('sha512').update(s).digest('hex');
+const payu = createServer(async (req, res) => {
+  let body = ''; for await (const c of req) body += c;
+  const f = Object.fromEntries(new URLSearchParams(body));
+  if (req.url === '/_payment') {
+    const good = f.hash === sha([f.key, f.txnid, f.amount, f.productinfo, f.firstname, f.email, ...Array(10).fill(''), 'e2e-salt'].join('|'));
+    payments.set(f.txnid, { amt: f.amount, mihpayid: '4039937155', status: 'pending' });
+    res.setHeader('content-type', 'text/html');
+    return res.end(good ? `<link rel="icon" href="data:,"><form method="post"><input type="hidden" name="txnid" value="${f.txnid}"><button formaction="/settle?to=${f.surl}&as=success">Pay</button><button formaction="/settle?to=${f.furl}&as=failure">Cancel</button></form>` : 'bad hash');
+  }
+  if (req.url.startsWith('/settle')) { const q = new URL(req.url, PAYU).searchParams; payments.get(f.txnid).status = q.get('as'); res.statusCode = 307; res.setHeader('location', q.get('to')); return res.end(); }
+  res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ status: 1, transaction_details: { [f.var1]: payments.get(f.var1) } }));
+});
 let server, dir, browser, db;
 
 const start = (args, cwd, env) => {
@@ -62,7 +78,8 @@ try {
   await server.initialise(); await server.start();
   const boot = new pg.Client(`postgres://postgres:postgres@127.0.0.1:${PG}/postgres`);
   await boot.connect(); await boot.query(`CREATE ROLE tb LOGIN PASSWORD 'tb'`); await boot.query('CREATE DATABASE tb OWNER tb'); await boot.end();
-  const env = { NODE_ENV: 'production', DATABASE_URL: `postgres://tb:tb@127.0.0.1:${PG}/tb`, APP_SECRET: 'e2e-only-'.repeat(5), WEB_ORIGINS: WEB, PORT: '4100' };
+  const env = { NODE_ENV: 'production', DATABASE_URL: `postgres://tb:tb@127.0.0.1:${PG}/tb`, APP_SECRET: 'e2e-only-'.repeat(5), WEB_ORIGINS: WEB, PORT: '4100', PAYU_KEY: 'e2e', PAYU_SALT: 'e2e-salt', PAYU_MODE: 'live', PAYU_STANDIN_URL: PAYU };
+  await new Promise((ok) => payu.listen(4199, '127.0.0.1', ok));
   await finished(start(['dist/cli.js', 'migrate'], path.join(root, 'apps/api'), env));
   await finished(start(['dist/cli.js', 'seed-demo'], path.join(root, 'apps/api'), { ...env, NODE_ENV: 'development' }));
   const api = start(['dist/server.js'], path.join(root, 'apps/api'), env);
@@ -72,7 +89,7 @@ try {
   db = new pg.Client(env.DATABASE_URL); await db.connect();
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'chrome' });
 
-  const PAGES = ['/', '/pricing', '/demo', '/sandbox', '/help', '/login', '/privacy', '/terms', '/products/restaurant-pos', '/solutions/cafes'];
+  const PAGES = ['/', '/pricing', '/buy', '/demo', '/sandbox', '/help', '/login', '/privacy', '/terms', '/products/restaurant-pos', '/solutions/cafes'];
   await Promise.all([
     ...[360, 390, 430, 768, 1024, 1366, 1440, 1920].map((w) => check(`no sideways scroll, one h1, no errors at ${w}px`, () => page(w, async (p) => {
       for (const url of PAGES) {
@@ -151,6 +168,50 @@ try {
       await p.getByText('Paneer Lababdar').waitFor();
       if (shots) await p.screenshot({ path: path.join(shots, 'reports.png') });
     })),
+    check('price cards open PayU; a paid plan starts, a cancelled one does not', () => page(360, (buyer) => page(1280, async (team) => {
+      await buyer.goto(`${WEB}/pricing`); await buyer.getByRole('link', { name: 'Buy Basic' }).click(); await buyer.waitForURL('**/buy?plan=basic');
+      await buyer.getByRole('button', { name: 'Pay ₹999' }).click(); await buyer.getByText('Enter a valid email').waitFor();
+      const pay = async (how) => {
+        await buyer.getByLabel('Restaurant name').fill('PayU Cafe'); await buyer.getByLabel('Your name').fill('Meera'); await buyer.getByLabel('Mobile number').fill('9876500002'); await buyer.getByLabel('Email').fill('meera@payu.test'); await buyer.getByLabel('City').fill('Pune');
+        assert.equal(await buyer.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'payment page at 360'); await shot(buyer, 'buy-payu-360', { fullPage: true });
+        await buyer.getByRole('button', { name: 'Pay ₹999' }).click(); await buyer.waitForURL(PAYU + '/_payment'); await buyer.getByRole('button', { name: how }).click(); await buyer.waitForURL('**/buy?payment=*');
+      };
+      await pay('Cancel'); await buyer.getByText('The payment was not completed.').waitFor();
+      await pay('Pay'); await buyer.getByRole('heading', { name: 'Payment received.' }).waitFor(); await shot(buyer, 'buy-paid-360');
+      await buyer.setViewportSize({ width: 1280, height: 900 }); await buyer.goto(`${WEB}/buy?plan=growth`); await buyer.getByRole('button', { name: 'Pay ₹1,499' }).waitFor(); await shot(buyer, 'buy-payu-1280');
+      await team.goto(`${WEB}/login`); await team.getByLabel('Email').fill('admin@bloom.test'); await team.getByLabel('Password').fill('bloom-demo-1234'); await team.getByRole('button', { name: 'Sign in' }).click();
+      await team.waitForURL('**/admin'); await team.getByRole('button', { name: 'Payments' }).click();
+      const rows = team.getByRole('row').filter({ hasText: 'PayU Cafe' }); await rows.filter({ hasText: 'Failed' }).getByRole('button', { name: 'Check with PayU' }).waitFor();
+      const paid = rows.filter({ hasText: '4039937155' }); await paid.getByText('Paid, confirmed by PayU').waitFor(); await shot(team, 'admin-payu', { fullPage: true });
+      await paid.getByRole('button', { name: 'Approve, add restaurant' }).click(); const d = team.getByRole('dialog'); assert.equal(await d.getByLabel('Owner email').inputValue(), 'meera@payu.test');
+      await d.getByRole('button', { name: 'Add restaurant' }).click(); await team.getByRole('dialog', { name: 'Give these to the owner' }).waitFor(); await team.getByRole('button', { name: 'Close' }).click(); await paid.getByText('Approved', { exact: true }).waitFor();
+    }))),
+    check('price cards open UPI payment; the team approves it and the plan starts', () => page(1280, (team) => page(360, async (buyer) => {
+      const fits = async (p, n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
+      // Shows the page as it is when PayU is not set up.
+      await buyer.route('**/v1/payment-info', async (r) => { const a = await r.fetch(); await r.fulfill({ json: { ...(await a.json()), payu: null } }); });
+      await buyer.goto(`${WEB}/pricing`); await buyer.getByRole('link', { name: 'Buy Growth' }).click(); await buyer.waitForURL('**/buy?plan=growth');
+      await buyer.getByText('Online payment is not open yet.').waitFor();
+      await team.goto(`${WEB}/login`); await team.getByLabel('Email').fill('admin@bloom.test'); await team.getByLabel('Password').fill('bloom-demo-1234'); await team.getByRole('button', { name: 'Sign in' }).click();
+      await team.waitForURL('**/admin'); await team.getByRole('button', { name: 'Payments' }).click();
+      await team.getByLabel('UPI ID').fill('sample@okaxis'); await team.getByRole('button', { name: 'Save UPI details' }).click(); await team.getByText('Saved.').waitFor();
+      await buyer.reload(); await buyer.getByRole('img', { name: 'UPI QR code to pay ₹1,499' }).locator('svg').waitFor();
+      await buyer.getByRole('radio', { name: '1 year' }).check();
+      assert.match(await buyer.getByRole('link', { name: 'Open UPI app' }).getAttribute('href'), /^upi:\/\/pay\?pa=sample%40okaxis&pn=TableBloom&am=17988\.00&cu=INR/);
+      await fits(buyer, 'payment page at 360'); await shot(buyer, 'buy-360', { fullPage: true });
+      await buyer.getByRole('button', { name: 'Send payment details' }).click(); await buyer.getByText('Enter the UPI reference number from your payment receipt').waitFor();
+      await buyer.getByLabel('UPI reference number').fill('4123 4567 8901'); await buyer.getByLabel('Restaurant name').fill('Paid Cafe'); await buyer.getByLabel('Your name').fill('Ravi'); await buyer.getByLabel('Mobile number').fill('9876500001'); await buyer.getByLabel('Email').fill('owner@paid.test'); await buyer.getByLabel('City').fill('Pune');
+      await buyer.getByRole('button', { name: 'Send payment details' }).click(); await buyer.getByText('We have your payment details.').waitFor();
+      await buyer.setViewportSize({ width: 1280, height: 900 }); await buyer.goto(`${WEB}/buy?plan=premium`); await buyer.getByRole('img', { name: 'UPI QR code to pay ₹2,499' }).locator('svg').waitFor(); await shot(buyer, 'buy-1280', { fullPage: true });
+      await team.getByRole('button', { name: 'Restaurants' }).click(); await team.getByRole('button', { name: 'Payments' }).click();
+      const row = team.getByRole('row').filter({ hasText: 'Paid Cafe' }); await row.getByText('412345678901').waitFor(); await shot(team, 'admin-payments', { fullPage: true });
+      await team.setViewportSize({ width: 360, height: 800 }); await fits(team, 'admin payments at 360'); await shot(team, 'admin-payments-360'); await team.setViewportSize({ width: 1280, height: 900 });
+      await row.getByRole('button', { name: 'Approve for existing' }).click(); const x = team.getByRole('dialog'); await x.getByRole('option', { name: /Bloom Bistro/ }).waitFor({ state: 'attached' }); await x.getByRole('button', { name: 'Close' }).click();
+      await row.getByRole('button', { name: 'Approve, add restaurant' }).click(); const d = team.getByRole('dialog');
+      assert.equal(await d.getByLabel('Owner email').inputValue(), 'owner@paid.test'); await shot(team, 'admin-approve'); await d.getByRole('button', { name: 'Add restaurant' }).click();
+      await team.getByRole('dialog', { name: 'Give these to the owner' }).waitFor(); await team.getByRole('button', { name: 'Close' }).click(); await row.getByText('Approved', { exact: true }).waitFor();
+      assert.deepEqual((await db.query(`SELECT status,plan_code FROM plan_payments WHERE method='upi'`)).rows, [{ status: 'approved', plan_code: 'growth' }]);
+    }))),
     check('demo form explains mistakes, then saves the lead', () => page(390, async (p) => {
       await p.goto(`${WEB}/demo`);
       await p.getByRole('button', { name: 'Request a demo' }).click();
@@ -349,7 +410,7 @@ try {
 } catch (e) {
   results.push([false, 'setup', String(e.stack ?? e).slice(0, 2000)]);
 } finally {
-  await browser?.close(); await db?.end().catch(() => {});
+  await browser?.close(); await db?.end().catch(() => {}); payu.closeAllConnections(); payu.close();
   for (const c of children) c.kill();
   await server?.stop();
   if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});

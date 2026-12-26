@@ -5,7 +5,8 @@ export const metadata: Metadata = { title: 'Privacy Policy', alternates: { canon
 
 // Draft. Describes what the software does today; needs legal review before launch (see docs/PROGRESS.md).
 const PARTS: [string, string][] = [
-  ['When you book a demo', 'We store your name, restaurant name, mobile number, city, restaurant type, number of outlets and preferred time, with the date you agreed to be contacted. We use this to arrange and follow up on your demo.'],
+  ['When you book a demo', 'We store your name, restaurant name, mobile number, city, restaurant type, number of outlets and preferred time, with the date you agreed to be contacted. We use this to arrange and follow up on your demo. These details may be sent to our team as a WhatsApp message.'],
+  ['When you buy a plan', 'You pay on PayU’s page or in your own UPI app. We store your name, restaurant name, mobile number, email, city, plan and payment reference to match the payment and set up your account. We send PayU your name, email, mobile number and the amount. Your card number, UPI PIN and bank login never reach us.'],
   ['When you use the sandbox', 'The sample restaurant runs in your browser. What you enter there is not sent to us.'],
   ['When you order from a restaurant', 'The restaurant receives your order, table, requests and feedback. If you give staff your mobile number for the bill, the restaurant also sees your visits, spending and loyalty points there. The restaurant decides how long to keep its records. Your browser remembers your recent orders for up to six hours so you can follow them.'],
   ['Cookies', 'We use a cookie to keep restaurant staff signed in. This website does not use advertising cookies.'],

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ROLES } from '@tablebloom/shared';
 import { type Db, scoped } from './db';
 import { audit, type Ctx, event, outletRoutes, parse, type Scope, text, uuid } from './http';
+import { usePayment } from './payments';
 import { ApiError, hashPassword } from './security';
 
 const paise = z.number().int().min(0).max(10_000_000);
@@ -39,6 +40,8 @@ export async function addTable(c: Scope, name: string, floor: string, seats: num
 const restaurantSchema = z.object({
   name: text('a restaurant name', 120), city: text('a city', 80), slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use small letters, numbers and hyphens').max(90),
   ownerName: text('the owner’s name', 80), ownerEmail: email, password: newPassword, tables: z.number().int().min(0).max(200).default(10), plan: z.enum(['basic', 'growth', 'premium']).default('basic'),
+  /** A checked UPI payment. It decides the plan and starts a paid subscription instead of a trial. */
+  paymentId: uuid.optional(),
 });
 export async function createRestaurant(db: Db, actorId: string, input: z.input<typeof restaurantSchema>) {
   const b = parse(restaurantSchema, input);
@@ -50,6 +53,10 @@ export async function createRestaurant(db: Db, actorId: string, input: z.input<t
     const user = (await t.query('INSERT INTO users(email,full_name,password_hash) VALUES($1,$2,$3) RETURNING id', [b.ownerEmail, b.ownerName, hash])).rows[0];
     await t.query(`INSERT INTO memberships(organization_id,user_id,role,all_outlets) VALUES($1,$2,'owner',true)`, [orgId, user.id]);
     await t.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) SELECT $1,$2,code,'trial',monthly_paise,current_date+14 FROM plans WHERE code=$3`, [orgId, outlet.id, b.plan]);
+    if (b.paymentId) {
+      const p = await usePayment(t, b.paymentId, orgId, actorId);
+      await t.query(`UPDATE subscriptions SET plan_code=$2,status='active',agreed_monthly_paise=$3,current_period_end=(current_date+make_interval(months=>$4::int))::date WHERE outlet_id=$1`, [outlet.id, p.plan, p.amountPaise / p.months, p.months]);
+    }
     const c: Scope = { t, org: orgId, outlet, userId: user.id };
     for (let i = 1; i <= b.tables; i++) await addTable(c, String(i), 'Main floor', 4);
     await audit(c, 'restaurant.create', { slug: b.slug });

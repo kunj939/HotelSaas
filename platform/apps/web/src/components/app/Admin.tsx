@@ -1,14 +1,15 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { PLANS } from '@tablebloom/shared';
-import { request, RequestError } from '@/lib/client';
+import { getPlan, type PlanCode, PLANS, type Upi } from '@tablebloom/shared';
+import { request, RequestError, rupees } from '@/lib/client';
 import { Logo } from '../Logo';
 import { AccountDialog, problem } from './Account';
 import { Empty, Field, form, Modal, Page, Table } from './kit';
 
-interface Restaurant { id: string; name: string; city: string | null; outlets: number; plan: string | null; createdAt: string; owners: { name: string; email: string }[] }
+interface Restaurant { id: string; name: string; city: string | null; outlets: number; plan: string | null; outletList: { id: string; name: string; plan: string | null; status: string | null; until: string | null }[]; createdAt: string; owners: { name: string; email: string }[] }
 interface Lead { id: string; restaurantName: string; ownerName: string; mobile: string; city: string; restaurantType: string; outlets: number; preferredTime: string; status: string; createdAt: string }
-interface Start { name: string; ownerName: string; city: string; leadId?: string }
+interface Start { name: string; ownerName: string; city: string; leadId?: string; ownerEmail?: string; payment?: Payment }
+interface Payment { id: string; restaurantName: string; ownerName: string; mobile: string; city: string; plan: PlanCode; months: number; amountPaise: number; email: string; method: 'payu' | 'upi'; reference: string; payuId: string | null; test: boolean; status: 'started' | 'failed' | 'paid' | 'pending' | 'approved' | 'rejected'; createdAt: string }
 type Login = { restaurant: string; email: string; password: string };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -29,7 +30,7 @@ const loadLeads = async (page: number) => { const r = await request<{ leads: Lea
 
 export function Admin() {
   const [name, setName] = useState('');
-  const [tab, setTab] = useState<'restaurants' | 'leads'>('restaurants');
+  const [tab, setTab] = useState<'restaurants' | 'leads' | 'payments'>('restaurants');
   const [account, setAccount] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState<Start | null>(null);
@@ -47,11 +48,11 @@ export function Admin() {
     <div className="min-h-dvh">
       <header className="flex min-h-16 flex-wrap items-center gap-x-4 border-b border-line px-4 md:px-7">
         <p className="mr-auto flex items-center gap-2.5"><Logo className="text-[22px]" /> <span className="font-semibold text-muted">Admin</span></p>
-        <nav aria-label="Admin" className="flex gap-1 max-sm:order-last max-sm:w-full max-sm:pb-2">{([['restaurants', 'Restaurants'], ['leads', 'Demo requests']] as const).map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setError(''); setTab(id); }} className={`min-h-11 rounded-md px-3 font-medium ${tab === id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{label}</button>)}</nav>
+        <nav aria-label="Admin" className="flex gap-1 max-sm:order-last max-sm:w-full max-sm:pb-2">{([['restaurants', 'Restaurants'], ['leads', 'Demo requests'], ['payments', 'Payments']] as const).map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setError(''); setTab(id); }} className={`min-h-11 rounded-md px-3 font-medium max-sm:px-2 ${tab === id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{label}</button>)}</nav>
         <button className="min-h-11 px-2 text-sm font-semibold" onClick={() => setAccount(true)}>Account</button>
       </header>
       {error && <p role="alert" className="bg-[#8f1d13] px-4 py-3 text-center font-semibold text-white">{error}</p>}
-      <main>{tab === 'restaurants' ? <Restaurants key={version} fail={fail} add={() => setAdding({ name: '', ownerName: '', city: '' })} onLogin={setLogin} /> : <Leads key={version} fail={fail} add={setAdding} />}</main>
+      <main>{tab === 'restaurants' ? <Restaurants key={version} fail={fail} add={() => setAdding({ name: '', ownerName: '', city: '' })} onLogin={setLogin} /> : tab === 'leads' ? <Leads key={version} fail={fail} add={setAdding} /> : <Payments key={version} fail={fail} add={setAdding} />}</main>
       {account && <AccountDialog name={name} onClose={() => setAccount(false)} signOut={signOut} />}
       {adding && <AddRestaurant start={adding} onClose={() => setAdding(null)} onAdded={async (l) => {
         setAdding(null); setLogin(l);
@@ -106,6 +107,70 @@ function Leads({ fail, add }: { fail: (e: unknown) => void; add: (s: Start) => v
   );
 }
 
+const loadPayments = async (page: number) => { const r = await request<{ payments: Payment[]; hasMore: boolean; upi: Upi | null; payu: 'live' | 'test' | null }>(`/v1/admin/payments?page=${page}`); return { rows: r.payments, hasMore: r.hasMore, upi: r.upi, payu: r.payu }; };
+const proof = (p: Payment) => (p.method === 'payu' ? `PayU ID ${p.payuId}` : `UPI reference ${p.reference}`);
+const PAID = { started: 'Not finished', failed: 'Failed', paid: 'Paid, confirmed by PayU', pending: 'Check your bank', approved: 'Approved', rejected: 'Rejected' };
+
+function Payments({ fail, add }: { fail: (e: unknown) => void; add: (s: Start) => void }) {
+  const [upi, setUpi] = useState<Upi | null | undefined>(undefined);
+  const [payu, setPayu] = useState<'live' | 'test' | null>(null);
+  const load = useCallback(async (page: number) => { const r = await loadPayments(page); setUpi(r.upi); setPayu(r.payu); return r; }, []);
+  const { rows, reload, pager } = usePages<Payment>(load, fail);
+  const [extend, setExtend] = useState<Payment | null>(null);
+  const [saved, setSaved] = useState(false);
+  const reject = async (p: Payment) => {
+    if (!confirm(`Reject ${rupees(p.amountPaise)} from ${p.restaurantName}? Do this only if reference ${p.reference} is not in your bank account.`)) return;
+    try { await request(`/v1/admin/payments/${p.id}/reject`, {}); } catch (e) { fail(e); }
+    await reload();
+  };
+  const check = async (p: Payment) => { try { await request(`/v1/admin/payments/${p.id}/check`, {}); } catch (e) { fail(e); } await reload(); };
+  return (
+    <Page title="Payments">
+      {rows?.length === 0 ? <Empty>No payments yet.</Empty> : (
+        <Table head={['Restaurant', 'Paid for', 'Payment', 'Date', 'Status', '']}>{rows?.map((p) => (
+          <tr key={p.id} className="align-top"><td><b>{p.restaurantName}</b><br /><span className="text-sm text-muted">{p.ownerName}, {p.city}</span><br /><a className="link" href={`tel:+91${p.mobile}`}>{p.mobile}</a><br /><span className="text-sm text-muted">{p.email}</span></td>
+            <td><b>{rupees(p.amountPaise)}</b><br /><span className="text-sm text-muted">{getPlan(p.plan).name}, {p.months === 12 ? '1 year' : '1 month'}</span></td><td>{p.method === 'payu' ? 'PayU' : 'UPI'}<br /><span className="text-sm break-all text-muted">{p.payuId ?? p.reference}</span></td><td className="whitespace-nowrap">{day(p.createdAt)}</td><td>{PAID[p.status]}{p.test && <><br /><b className="text-sm">Test, no money received</b></>}</td>
+            <td>{(p.status === 'started' || p.status === 'failed') && p.method === 'payu' && <button className="btn-sm-line" onClick={() => void check(p)}>Check with PayU</button>}{(p.status === 'pending' || p.status === 'paid') && !p.test && <div className="flex flex-col items-start gap-2"><button className="btn-sm" onClick={() => add({ name: p.restaurantName, ownerName: p.ownerName, city: p.city, ownerEmail: p.email, payment: p })}>Approve, add restaurant</button><button className="btn-sm-line" onClick={() => setExtend(p)}>Approve for existing</button>{p.status === 'pending' && <button className="btn-sm-line" onClick={() => void reject(p)}>Reject</button>}</div>}</td></tr>
+        ))}</Table>
+      )}
+      {pager}
+      {payu === 'test' && <p className="mt-8 rounded-lg bg-soft p-4 font-semibold">PayU is in test mode. Buyers cannot pay real money yet.</p>}
+      {upi !== undefined && <section className="mt-12 max-w-xl border-t border-line pt-7">
+        <h2 className="text-xl">Your UPI ID</h2>
+        <p className="mt-1 mb-5 text-muted">{payu ? 'Used only when PayU is off. PayU is on now, so buyers pay there.' : upi ? 'Buyers pay to this ID and send you the reference. Leave it empty to stop.' : 'PayU is not set up. Save a UPI ID to take payments without it.'}</p>
+        <SaveForm key={upi?.id} label="Save UPI details" save={async (f) => { await request('/v1/admin/payment-settings', { id: f.upiId, name: f.upiName }); setSaved(true); await reload(); }} again>
+          <Field label="UPI ID"><input name="upiId" maxLength={121} defaultValue={upi?.id ?? ''} autoComplete="off" autoCapitalize="none" className="field" /></Field>
+          <Field label="Name shown to buyers"><input name="upiName" maxLength={60} defaultValue={upi?.name ?? 'TableBloom'} className="field" /></Field>
+        </SaveForm>
+        {saved && <p role="status" className="mt-3 font-semibold text-ok">Saved.</p>}
+      </section>}
+      {extend && <Extend payment={extend} onClose={() => setExtend(null)} onDone={async () => { setExtend(null); await reload(); }} />}
+    </Page>
+  );
+}
+
+function Extend({ payment, onClose, onDone }: { payment: Payment; onClose: () => void; onDone: () => Promise<void> }) {
+  const [list, setList] = useState<Restaurant[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const all: Restaurant[] = [];
+      try { for (let n = 1, more = true; more && live; n++) { const r = await loadRestaurants(n); all.push(...r.rows); more = r.hasMore; } if (live) setList(all); } catch (e) { if (live) setError(problem(e)); }
+    })();
+    return () => { live = false; };
+  }, []);
+  return (
+    <Modal title="Approve for an existing restaurant" onClose={onClose}>
+      <p className="mb-4">Paid {rupees(payment.amountPaise)}, {proof(payment)}. This adds {payment.months === 12 ? '1 year' : '1 month'} of {getPlan(payment.plan).name} after the days the outlet has left.{payment.method === 'upi' && ' Continue only if the money is in your bank account.'}</p>
+      {error ? <p role="alert" className="font-medium text-[#b42318]">{error}</p> : !list ? <p>Loading restaurants</p> : list.length === 0 ? <p>There are no restaurants yet.</p>
+        : <SaveForm label="Approve payment" save={async (f) => { const [organizationId, outletId] = f.outlet!.split(' '); await request(`/v1/admin/payments/${payment.id}/approve`, { organizationId, outletId }); await onDone(); }}>
+            <Field label="Outlet"><select name="outlet" required defaultValue="" className="field"><option value="" disabled>Choose one</option>{list.flatMap((r) => r.outletList.map((o) => <option key={o.id} value={`${r.id} ${o.id}`}>{o.name === r.name ? r.name : `${r.name}, ${o.name}`}{o.until ? ` (until ${day(o.until)})` : ''}</option>))}</select></Field>
+          </SaveForm>}
+    </Modal>
+  );
+}
+
 function AddRestaurant({ start, onClose, onAdded }: { start: Start; onClose: () => void; onAdded: (l: Login) => void }) {
   const [slug, setSlug] = useState(slugOf(start.name));
   const [touched, setTouched] = useState(false);
@@ -113,26 +178,28 @@ function AddRestaurant({ start, onClose, onAdded }: { start: Start; onClose: () 
   return (
     <Modal title="Add restaurant" onClose={onClose} wide>
       <SaveForm label="Add restaurant" save={async (f) => {
-        await request('/v1/admin/restaurants', { name: f.name, slug: f.slug, city: f.city, tables: Number(f.tables), plan: f.plan, ownerName: f.ownerName, ownerEmail: f.ownerEmail, password: f.password });
+        await request('/v1/admin/restaurants', { name: f.name, slug: f.slug, city: f.city, tables: Number(f.tables), plan: f.plan, ownerName: f.ownerName, ownerEmail: f.ownerEmail, password: f.password, paymentId: start.payment?.id });
         onAdded({ restaurant: f.name!, email: f.ownerEmail!.trim().toLowerCase(), password: f.password! });
       }}>
+        {start.payment && <p className="rounded-lg bg-soft p-4">Paid {rupees(start.payment.amountPaise)}, {proof(start.payment)}. Adding this restaurant approves the payment and starts {start.payment.months === 12 ? '1 year' : '1 month'} of {getPlan(start.payment.plan).name}.{start.payment.method === 'upi' && ' Continue only if the money is in your bank account.'}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Restaurant name"><input name="name" required maxLength={120} defaultValue={start.name} onChange={(e) => { if (!touched) setSlug(slugOf(e.target.value)); }} className="field" /></Field>
           <Field label="City"><input name="city" required maxLength={80} defaultValue={start.city} className="field" /></Field>
           <Field label="Website address, after /restaurant/"><input name="slug" required maxLength={90} value={slug} onChange={(e) => { setTouched(true); setSlug(e.target.value); }} className="field" /></Field>
           <Field label="Number of tables"><input name="tables" type="number" required min={0} max={200} defaultValue={10} className="field" /></Field>
           <Field label="Owner name"><input name="ownerName" required maxLength={80} defaultValue={start.ownerName} className="field" /></Field>
-          <Field label="Owner email"><input name="ownerEmail" type="email" required className="field" /></Field>
+          <Field label="Owner email"><input name="ownerEmail" type="email" required defaultValue={start.ownerEmail} className="field" /></Field>
           <Field label="Starting password"><input name="password" required minLength={10} maxLength={72} defaultValue={password} autoComplete="off" className="field" /></Field>
-          <Field label="Plan"><select name="plan" className="field">{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>
+          <Field label="Plan"><select name="plan" className="field" disabled={!!start.payment} defaultValue={start.payment?.plan}>{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>
         </div>
       </SaveForm>
     </Modal>
   );
 }
 
-function SaveForm({ label, save, children }: { label: string; save: (f: Record<string, string>) => Promise<void>; children: ReactNode }) {
+/** `again` keeps the form usable after a save. Without it the caller closes the form. */
+function SaveForm({ label, save, children, again }: { again?: boolean; label: string; save: (f: Record<string, string>) => Promise<void>; children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  return <form className="space-y-5" onSubmit={async (e) => { const f = form(e); setBusy(true); setError(''); try { await save(f); } catch (x) { setError(problem(x)); setBusy(false); } }}>{children}{error && <p role="alert" className="font-medium text-[#b42318]">{error}</p>}<button disabled={busy} className="btn w-full">{label}</button></form>;
+  return <form className="space-y-5" onSubmit={async (e) => { const f = form(e); setBusy(true); setError(''); try { await save(f); if (again) setBusy(false); } catch (x) { setError(problem(x)); setBusy(false); } }}>{children}{error && <p role="alert" className="font-medium text-[#b42318]">{error}</p>}<button disabled={busy} className="btn w-full">{label}</button></form>;
 }

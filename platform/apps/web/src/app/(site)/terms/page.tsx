@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: 'Terms', alternates: { canonical: '/t
 // Draft. Needs legal review before launch (see docs/PROGRESS.md).
 const PARTS: [string, string][] = [
   ['This website', 'The sandbox uses sample data and is a preview. Features listed under “Coming later” are not available and may change.'],
-  ['Subscriptions', 'Prices are per outlet. The plan, price and start date you agree with us are confirmed before you pay.'],
+  ['Subscriptions', 'Prices are per outlet. The amount is shown before you pay. A plan starts after we have checked the payment, and it does not renew by itself.'],
   ['Your restaurant’s information', 'You are responsible for the accuracy of your menu, prices, tax settings, allergen information and photos. Ask your accountant to check tax settings and invoice formats.'],
   ['Orders and payments', 'The restaurant accepts, prepares and is paid for each order. TableBloom provides the software.'],
   ['Availability', 'The service needs a working device and internet connection. Keep a manual way to take orders during an outage.'],

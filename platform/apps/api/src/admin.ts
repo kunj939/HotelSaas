@@ -9,12 +9,14 @@ import { createRestaurant, newPassword } from './setup';
 const PAGE = 50;
 const pageQuery = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) });
 
+export async function platformAdmin(db: Db, req: FastifyRequest) {
+  const user = await requireActor(db, req);
+  if (!user.isPlatformAdmin) throw new ApiError(404, 'Not found');
+  return user;
+}
+
 export function adminRoutes(app: FastifyInstance, db: Db) {
-  const admin = async (req: FastifyRequest) => {
-    const user = await requireActor(db, req);
-    if (!user.isPlatformAdmin) throw new ApiError(404, 'Not found');
-    return user;
-  };
+  const admin = (req: FastifyRequest) => platformAdmin(db, req);
 
   app.get('/v1/admin/restaurants', async (req) => {
     const user = await admin(req);
@@ -26,6 +28,7 @@ export function adminRoutes(app: FastifyInstance, db: Db) {
       restaurants.push(await scoped(db, { userId: user.id, orgId: o.id }, async (t) => (await t.query(
         `SELECT g.id,g.name,g.created_at AS "createdAt",
            (SELECT count(*)::int FROM outlets WHERE organization_id=g.id AND deleted_at IS NULL) AS outlets,
+           (SELECT coalesce(json_agg(json_build_object('id',o.id,'name',o.name,'plan',s.plan_code,'status',s.status,'until',s.current_period_end) ORDER BY o.created_at),'[]') FROM outlets o LEFT JOIN subscriptions s ON s.outlet_id=o.id WHERE o.organization_id=g.id AND o.deleted_at IS NULL) AS "outletList",
            (SELECT city FROM outlets WHERE organization_id=g.id AND deleted_at IS NULL ORDER BY created_at LIMIT 1) AS city,
            (SELECT p.name FROM subscriptions s JOIN plans p ON p.code=s.plan_code WHERE s.organization_id=g.id ORDER BY s.created_at LIMIT 1) AS plan,
            (SELECT coalesce(json_agg(json_build_object('name',u.full_name,'email',u.email) ORDER BY m.created_at),'[]') FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.organization_id=g.id AND m.role='owner') AS owners

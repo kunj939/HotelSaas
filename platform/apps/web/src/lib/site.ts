@@ -62,6 +62,7 @@ export const FAQS: [string, string][] = [
   ['Does it connect to Swiggy or Zomato?', 'Not yet. That needs approval from those companies. Until then, staff can enter those orders by hand.'],
   ['Do guests need an app?', 'No. The menu opens in the phone’s browser after a scan, and no account is needed.'],
   ['Can I export my data?', 'You can download sales and dish reports as a CSV file. For a full copy of your data, ask your TableBloom contact.'],
-  ['How do renewals work?', 'We confirm your plan and renewal date with you. Online renewal from the dashboard will come later.'],
-  ['How do I get started?', 'Book a demo. We set up your account, then you add your menu, print your QR codes and place a test order before opening it to guests.'],
+  ['How do renewals work?', 'Pay again from the Pricing page before your plan ends. We add the new time after the days you have left. There is no autopay.'],
+  ['How do I pay?', 'Choose a plan on the Pricing page, fill in your details and pay online. We start the plan once the payment is confirmed.'],
+  ['How do I get started?', 'Book a demo, or buy a plan. We set up your account, then you add your menu, print your QR codes and place a test order before opening it to guests.'],
 ];
