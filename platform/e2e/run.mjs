@@ -177,7 +177,7 @@ try {
     }
     await guest.getByText('Served', { exact: true }).waitFor();
     await guest.getByRole('button', { name: '5 out of 5' }).click(); await guest.getByRole('button', { name: 'Send feedback' }).click(); await guest.getByText('Thank you.').waitFor();
-    await shot(guest, 'guest-served');
+    await shot(guest, 'guest-served', { fullPage: true });
 
     await shot(cashier, 'app-pos');
     await cashier.getByRole('button', { name: 'Bill ₹662' }).click(); // 400 + 230 = 630, plus 5% GST = 661.50, rounded
@@ -255,8 +255,8 @@ try {
     await view(p, 'Settings'); await tab('Website'); const link = p.getByRole('link', { name: 'Open website' }); await link.waitFor(); const url = await link.getAttribute('href');
     await view(p, 'Reports'); await tab('Outlets'); await p.getByRole('button', { name: 'Add outlet' }).click();
     const f = p.getByRole('dialog'); await f.getByLabel('Outlet name').fill('Bloom Express'); await f.getByLabel('City').fill('Jaipur'); await f.getByLabel('Bill prefix').fill('BX'); await f.getByRole('button', { name: 'Add outlet' }).click();
-    await p.getByLabel('Outlet', { exact: true }).waitFor(); await view(p, 'Reports'); await tab('Outlets'); await p.getByRole('cell', { name: 'All outlets' }).waitFor(); await shot(p, 'app-outlets');
-    await p.goto(url); await p.getByRole('heading', { level: 1, name: 'Bloom Bistro' }).waitFor(); await p.getByText('Every day, 11 am to 11 pm').waitFor(); await shot(p, 'restaurant-site');
+    await p.getByLabel('Outlet', { exact: true }).waitFor(); await view(p, 'Reports'); await tab('Outlets'); await p.getByRole('cell', { name: 'All outlets' }).waitFor(); assert.equal(await p.getByRole('navigation', { name: 'Dashboard' }).evaluate((n) => n.scrollWidth - n.clientWidth), 0, 'every tab must be visible at 1280px'); await shot(p, 'app-outlets');
+    await p.goto(url); await p.getByRole('heading', { level: 1, name: 'Bloom Bistro' }).waitFor(); await p.getByText('Every day, 11 am to 11 pm').waitFor(); await shot(p, 'restaurant-site', { fullPage: true });
     await p.setViewportSize({ width: 360, height: 800 }); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   }));
   await check('team adds a restaurant from a demo request; its owner changes the password', () => page(1280, (team) => page(360, async (owner) => {

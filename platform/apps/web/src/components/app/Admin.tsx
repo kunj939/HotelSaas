@@ -2,6 +2,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { PLANS } from '@tablebloom/shared';
 import { request, RequestError } from '@/lib/client';
+import { Logo } from '../Logo';
 import { AccountDialog, problem } from './Account';
 import { Empty, Field, form, Modal, Page, Table } from './kit';
 
@@ -45,7 +46,7 @@ export function Admin() {
   return (
     <div className="min-h-dvh">
       <header className="flex min-h-16 flex-wrap items-center gap-x-4 border-b border-line px-4 md:px-7">
-        <b className="mr-auto text-lg">TableBloom admin</b>
+        <p className="mr-auto flex items-center gap-2.5"><Logo className="text-[22px]" /> <span className="font-semibold text-muted">Admin</span></p>
         <nav aria-label="Admin" className="flex gap-1 max-sm:order-last max-sm:w-full max-sm:pb-2">{([['restaurants', 'Restaurants'], ['leads', 'Demo requests']] as const).map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setError(''); setTab(id); }} className={`min-h-11 rounded-md px-3 font-medium ${tab === id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{label}</button>)}</nav>
         <button className="min-h-11 px-2 text-sm font-semibold" onClick={() => setAccount(true)}>Account</button>
       </header>

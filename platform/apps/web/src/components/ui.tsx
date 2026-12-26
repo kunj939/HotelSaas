@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { FEATURES, formatPaise, getPlan, PLANS } from '@tablebloom/shared';
 import { FAQS, PRODUCTS, SOLUTIONS, SUPPORT_EMAIL } from '@/lib/site';
-import { Logo } from './Header';
+import { Logo } from './Logo';
 
 export function Availability({ live }: { live: boolean }) {
   return <span className={`inline-block rounded px-2 py-0.5 text-sm font-semibold ${live ? 'bg-[#e6f4ee] text-[#0f6644]' : 'bg-[#f1f1f3] text-[#4b4f56]'}`}>{live ? 'Available now' : 'Coming later'}</span>;

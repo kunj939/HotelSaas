@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PRODUCTS, SOLUTIONS } from '@/lib/site';
+import { Logo } from './Logo';
 
 const MENUS = {
   Products: PRODUCTS.map((p) => ({ href: `/products/${p.slug}`, name: p.name, note: p.short })),
@@ -15,15 +16,6 @@ const MENUS = {
   ],
 };
 type Menu = keyof typeof MENUS;
-
-export function Logo() {
-  return (
-    <span className="inline-block text-[27px] leading-none font-extrabold tracking-[-0.035em] whitespace-nowrap">
-      <span className="sr-only">TableBloom</span>
-      <span aria-hidden="true">Table<span className="text-brand-dark">Bl<span className="relative">o<svg viewBox="0 0 24 14" className="absolute bottom-[.58em] left-1/2 h-[.3em] w-[.5em] -translate-x-1/2"><path d="M12 14C5 14 1 9.5 1 2c7 0 11 4.5 11 12zM12 14c7 0 11-4.5 11-12-7 0-11 4.5-11 12z" className="fill-ok" /></svg></span>om</span></span>
-    </span>
-  );
-}
 
 export function Header() {
   const [open, setOpen] = useState<Menu | null>(null);

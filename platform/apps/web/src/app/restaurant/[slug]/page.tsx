@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Logo } from '@/components/Logo';
 import { notFound } from 'next/navigation';
 import { formatPaise, normaliseMobile } from '@tablebloom/shared';
 import { FoodMark } from '@/components/FoodMark';
@@ -42,7 +43,7 @@ export default async function RestaurantPage({ params }: Props) {
         {categories.map((c) => { const list = items.filter((i) => i.categoryId === c.id); return list.length > 0 && (
           <section key={c.id} className="pt-8"><h3 className="border-b-2 border-ink pb-2 text-xl">{c.name}</h3><ul className="gap-x-12 md:columns-2">{list.map((i) => (
             <li key={i.id} className="flex break-inside-avoid justify-between gap-4 border-b border-line py-3"><span><FoodMark type={i.foodType} /> {i.name}{i.description && <span className="block text-sm text-muted">{i.description}</span>}</span><b className="shrink-0 text-right">{i.variants.length ? i.variants.map((v) => <span key={v.name} className="block"><span className="font-normal text-muted">{v.name}</span> {formatPaise(v.pricePaise)}</span>) : formatPaise(i.pricePaise)}</b></li>))}</ul></section>); })}
-        <p className="mt-14 text-sm text-muted">Website by <Link href="/" className="link">TableBloom</Link></p>
+        <p className="mt-14 text-sm text-muted">Website by <Link href="/" className="ml-1 inline-flex min-h-11 items-center align-middle"><Logo className="text-lg" /></Link></p>
       </div>
     </main>
   );

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { describe, type ItemStatus, type Menu, type MenuItem, newOperation, request, RequestError, rupees } from '@/lib/client';
 import { Choose } from './app/Service';
 import { FoodMark } from './FoodMark';
+import { Logo } from './Logo';
 
 interface Place extends Menu { restaurant: { name: string; city: string | null; taxBp: number }; table: string; ordering: boolean }
 interface Placed { id: string; kotNo: number; status: 'pending' | 'accepted' | 'rejected'; items: { name: string; variant: string; quantity: number; amount: number; status: ItemStatus }[]; rated: boolean }
@@ -92,6 +93,7 @@ export function Guest({ token }: { token: string }) {
           <li key={i.id} className="flex items-center justify-between gap-4 border-b border-line py-4"><div><p className="font-semibold"><FoodMark type={i.foodType} /> {i.name}</p>{i.description && <p className="text-sm text-muted">{i.description}</p>}<p className="mt-0.5">{i.variants.length ? i.variants.map((v) => `${v.name} ${rupees(v.pricePaise)}`).join(', ') : rupees(i.pricePaise)}</p></div>
             {place.ordering && <button aria-label={`Add ${i.name}`} className="btn-sm-line shrink-0" onClick={() => (i.variants.length || i.addons.length ? setPick(i) : add(i))}>Add</button>}</li>))}</ul></section>); })}
       {!shown.length && <p className="p-8 text-center text-muted">No dish found.</p>}
+      <p className="flex items-center justify-center gap-2 pt-10 text-sm text-muted">Menu by <Logo className="text-lg" /></p>
       {cart.length > 0 && <section aria-label="Your order" className="sticky bottom-0 z-10 mt-6 max-h-[70dvh] overflow-y-auto border-t-2 border-ink bg-white px-5 py-4">
         {cart.map((l, n) => <div key={n} className="flex items-center justify-between gap-3 py-1"><span>{describe(l)}</span><span className="flex shrink-0 items-center rounded-md border border-ink/25"><button aria-label={`Remove one ${l.name}`} className="size-11 text-xl" onClick={() => change(n, -1)}>−</button><b className="w-6 text-center">{l.quantity}</b><button aria-label={`Add one ${l.name}`} className="size-11 text-xl" onClick={() => change(n, 1)}>+</button></span></div>)}
         <input aria-label="Special instructions" placeholder="Special instructions" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="field my-3" />

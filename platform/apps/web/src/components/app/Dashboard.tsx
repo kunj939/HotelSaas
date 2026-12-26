@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { can, type Permission } from '@tablebloom/shared';
 import { type Menu, request, RequestError, type Settings, useLive } from '@/lib/client';
+import { LogoMark } from '../Logo';
 import { AccountDialog } from './Account';
 import { AppProvider, usePrinter } from './kit';
 import { forgetCopies, prepareOffline, saved, unsentAnywhere, useOfflineBills } from '@/lib/offline';
@@ -91,7 +92,8 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   return (
     <AppProvider value={{ base, role, userName: place.userName, live, offline, bills, refresh: () => refresh(true), menu, reloadMenu, settings, reloadSettings, print, say }}>
       <div id="screen" className="min-h-dvh [--bar:112px] xl:[--bar:64px]">
-        <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:flex-nowrap xl:content-center">
+        <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:gap-x-2 xl:flex-nowrap xl:content-center">
+          <LogoMark className="text-[22px]" />
           {places.length > 1 ? <select aria-label="Outlet" value={places.indexOf(place)} onChange={(e) => choose(Number(e.target.value))} className="field w-auto max-w-44 font-bold">{places.map((p, i) => <option key={p.base} value={i}>{p.outletName}</option>)}</select> : <b className="max-w-40 truncate text-lg max-xl:mr-auto max-xl:h-14 max-xl:content-center">{settings.name}</b>}
           <nav aria-label="Dashboard" className="flex gap-0.5 overflow-x-auto max-xl:order-last max-xl:w-full xl:flex-1">{views.map((v) => <button key={v.id} aria-current={view === v.id ? 'page' : undefined} onClick={() => go(v.id)} className={`min-h-11 shrink-0 rounded-md px-2.5 text-[15px] font-medium ${view === v.id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{v.name}{v.id === 'tables' && waiting > 0 && <span className="ml-1.5 rounded bg-brand-dark px-1.5 text-white">{waiting}</span>}</button>)}{can(role, 'bill') && (offline || bills.queue.length > 0 || view === 'offline') && <button aria-current={view === 'offline' ? 'page' : undefined} onClick={() => go('offline')} className={`order-first min-h-11 shrink-0 rounded-md px-2.5 text-[15px] font-bold ${view === 'offline' ? 'bg-ink text-white' : 'text-[#8f1d13] hover:bg-soft'}`}>Offline bills{bills.queue.length > 0 && ` (${bills.queue.length})`}</button>}</nav>
           <button aria-pressed={sound} onClick={() => { audio.current ??= new AudioContext(); void audio.current.resume(); setSound(!sound); }} className="min-h-11 shrink-0 px-2 text-sm font-semibold max-md:hidden">Sound {sound ? 'on' : 'off'}</button>
