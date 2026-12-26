@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { billTotals, can, normaliseMobile, PAY_MODES, type PayMode } from '@tablebloom/shared';
 import { type Check, clock, describe, type Invoice, type LiveOrder, type LiveTable, type MenuItem, newOperation, type OrderItem, request, RequestError, rupees, toPaise } from '@/lib/client';
 import { FoodMark } from '../FoodMark';
+import { Icon } from '../Icon';
+import { DishCard } from './DishCard';
 import { Empty, Field, Modal, Page, useAction, useApp } from './kit';
 import { OnlineLink } from './OnlineLink';
 import { SendBill } from './SendBill';
@@ -109,8 +111,11 @@ interface CartLine { itemId: string; name: string; variant: string; addons: stri
 interface Draft { operationId: string; lines: CartLine[]; note: string; guest: { name: string; phone: string; address: string } }
 const fresh = (): Draft => ({ operationId: newOperation(), lines: [], note: '', guest: { name: '', phone: '', address: '' } });
 
+const CHANNEL = { takeaway: 'Takeaway', delivery: 'Delivery' };
+const DISH = { waiting: ['Waiting', 'bg-[#fdece6] text-brand-dark'], new: ['Sent', 'bg-surface text-muted'], preparing: ['Cooking', 'bg-[#fdf5e6] text-warn'], ready: ['Ready', 'bg-[#e6f4ee] text-[#0f6b47]'], served: ['Served', 'bg-surface text-muted'], cancelled: ['Cancelled', 'bg-surface text-muted'] } as const;
+
 function Pos({ seat, back }: { seat: Seat; back: () => void }) {
-  const { base, live, refresh, menu, print, say } = useApp();
+  const { base, live, refresh, menu, print, say, settings } = useApp();
   const { busy, act } = useAction();
   const key = `tb-draft:${base}:${seat.checkId ?? seat.tableId ?? seat.channel}`;
   // The draft and its operation ID survive a closed browser, so resending after a lost reply cannot create a second order.
@@ -119,6 +124,7 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   const [checkId, setCheckId] = useState(seat.checkId);
   const [cat, setCat] = useState('');
   const [find, setFind] = useState('');
+  const [veg, setVeg] = useState(false);
   const [pick, setPick] = useState<MenuItem | null>(null);
   const [panel, setPanel] = useState<'bill' | 'move' | null>(null);
   const [cancel, setCancel] = useState<OrderItem | null>(null);
@@ -133,7 +139,7 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   const check = live?.checks.find((c) => c.status === 'open' && (seat.tableId ? c.tableId === seat.tableId : c.id === checkId));
   const orders = live?.orders.filter((o) => o.checkId === check?.id) ?? [];
   const items = activeItems(orders);
-  const shown = useMemo(() => { const q = find.trim().toLowerCase(); return menu.items.filter((i) => (q ? i.name.toLowerCase().includes(q) : !cat || i.categoryId === cat)); }, [menu, find, cat]);
+  const shown = useMemo(() => { const q = find.trim().toLowerCase(); return menu.items.filter((i) => (!veg || i.foodType === 'veg') && (q ? i.name.toLowerCase().includes(q) : !cat || i.categoryId === cat)); }, [menu, find, cat, veg]);
   const add = (i: MenuItem, variant = '', addons: string[] = []) => {
     const unit = (i.variants.find((v) => v.name === variant)?.pricePaise ?? i.pricePaise) + i.addons.filter((a) => addons.includes(a.name)).reduce((n, a) => n + a.pricePaise, 0);
     setDraft((d) => {
@@ -143,7 +149,12 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   };
   const change = (n: number, by: number) => setDraft((d) => ({ ...d, lines: d.lines.map((l, i) => (i === n ? { ...l, quantity: Math.min(50, l.quantity + by) } : l)).filter((l) => l.quantity > 0) }));
   const draftTotal = draft.lines.reduce((n, l) => n + l.unit * l.quantity, 0);
-  const send = () => act(async () => {
+  const send = () => {
+    const missing = seat.channel === 'delivery' && !check ? (['phone', 'address'] as const).find((f) => !draft.guest[f].trim()) : undefined;
+    if (missing) { say(missing === 'phone' ? 'Enter a mobile number for delivery' : 'Enter the delivery address', true); bill.current?.querySelector<HTMLInputElement>(`[aria-label="Guest ${missing}"]`)?.focus(); return; }
+    return submit();
+  };
+  const submit = () => act(async () => {
     let o: { checkId: string; kotNo: number };
     try { o = await request(`${base}/orders`, {
       operationId: draft.operationId, checkId: check && !seat.tableId ? check.id : undefined, tableId: seat.tableId, channel: seat.channel, note: draft.note,
@@ -159,55 +170,73 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
     return <Page title={`Bill ${done.number}`} action={<div className="flex gap-2"><button className="btn-sm" onClick={() => print(<Receipt v={done} />)}>Print bill</button><button className="btn-sm-line" onClick={back}>Back to tables</button></div>}>
       <p className="mb-5 text-lg font-semibold text-ok">Payment of {rupees(done.total)} recorded.</p><div className="mb-6"><SendBill v={done} /></div><div className="slip-preview"><Receipt v={done} /></div></Page>;
   }
+  const counts = new Map<string, number>();
+  for (const l of draft.lines) counts.set(l.itemId, (counts.get(l.itemId) ?? 0) + l.quantity);
+  const adding = draft.lines.reduce((n, l) => n + l.quantity, 0), sent = sum(items), tax = billTotals(sent, 0, settings.taxBp);
+  const groups = find.trim() || cat ? [{ id: 'found', name: '', list: shown }] : menu.categories.map((c) => ({ id: c.id, name: c.name, list: shown.filter((i) => i.categoryId === c.id) })).filter((g) => g.list.length > 0);
+  const channel = check?.channel ?? seat.channel;
+  const about = check ? `${channel === 'dine_in' ? 'Dine in' : CHANNEL[channel]}, open ${ago(check.openedAt)}` : channel === 'dine_in' ? 'Dine in, no order yet' : `${CHANNEL[channel]}, not sent yet`;
+  const needsGuest = seat.channel !== 'dine_in' && !check;
+  const guestField = (f: keyof Draft['guest'], label: string, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => <input aria-label={`Guest ${f}`} placeholder={label} value={draft.guest[f]} onChange={(e) => setDraft({ ...draft, guest: { ...draft.guest, [f]: e.target.value } })} className="field bg-white" {...more} />;
+  const amount = (label: string, paise: number) => <div className="flex justify-between text-sm text-muted"><dt>{label}</dt><dd className="tabular-nums">{rupees(paise)}</dd></div>;
   return (
-    <div className="grid lg:h-[calc(100dvh-var(--bar))] lg:grid-cols-[170px_minmax(0,1fr)_370px]">
-      <nav aria-label="Categories" className="flex gap-1 overflow-x-auto border-line p-3 lg:flex-col lg:border-r">
-        <button onClick={back} className="btn-sm-line mb-1 shrink-0">All tables</button>
-        {[{ id: '', name: 'All dishes' }, ...menu.categories].map((c) => <button key={c.id} aria-pressed={cat === c.id && !find} onClick={() => { setCat(c.id); setFind(''); }} className={`min-h-11 shrink-0 rounded-md px-3 text-left font-medium ${cat === c.id && !find ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{c.name}</button>)}
+    <div className="grid bg-surface lg:h-[calc(100dvh-var(--bar))] lg:grid-cols-[200px_minmax(0,1fr)_380px] 2xl:grid-cols-[220px_minmax(0,1fr)_420px]">
+      <nav aria-label="Categories" className="flex gap-1.5 overflow-x-auto border-line bg-white p-3 max-lg:border-b lg:flex-col lg:border-r">
+        <button onClick={back} className="btn-sm-line shrink-0 gap-2 lg:mb-3"><Icon name="arrow" className="size-4 rotate-180" />All tables</button>
+        {[{ id: '', name: 'All dishes' }, ...menu.categories].map((c) => {
+          const on = cat === c.id && !find, n = c.id ? menu.items.filter((i) => i.categoryId === c.id).length : menu.items.length;
+          return <button key={c.id} aria-pressed={on} onClick={() => { setCat(c.id); setFind(''); }} className={`flex min-h-11 shrink-0 items-center justify-between gap-3 rounded-lg px-3 text-left font-medium transition-colors ${on ? 'bg-[#fdece6] font-semibold text-brand-dark' : 'hover:bg-surface'}`}>{c.name}<span className={`text-sm tabular-nums ${on ? '' : 'text-muted'}`}>{n}</span></button>;
+        })}
       </nav>
-      <section aria-label="Dishes" className="overflow-y-auto p-3">
-        <input ref={search} value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search dishes" placeholder="Search dishes (press /)" className="field mb-3" />
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4">
-          {shown.map((i) => (
-            <button key={i.id} disabled={!i.available} onClick={() => (i.variants.length || i.addons.length ? setPick(i) : add(i))} className="flex min-h-24 flex-col justify-between rounded-lg border border-line bg-white p-3 text-left hover:border-ink disabled:opacity-50">
-              <span className="font-semibold leading-snug"><FoodMark type={i.foodType} /> {i.name}</span>
-              <span className="text-lg font-bold">{i.available ? rupees(i.variants[0]?.pricePaise ?? i.pricePaise) : 'Sold out'}</span>
-            </button>
-          ))}
+      <section aria-label="Dishes" className="overflow-y-auto px-4 pb-5">
+        <div className="sticky top-0 z-10 -mx-4 flex gap-2.5 bg-surface px-4 py-3 max-lg:static">
+          <div className="relative min-w-0 flex-1"><Icon name="search" className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted" /><input ref={search} value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search dishes" placeholder="Search dishes (press /)" className="field bg-white pl-11" /></div>
+          <button aria-label="Veg only" aria-pressed={veg} onClick={() => setVeg(!veg)} className={`flex shrink-0 items-center gap-1 rounded-lg border px-3.5 font-semibold ${veg ? 'border-ok bg-[#e6f4ee]' : 'border-ink/20 bg-white hover:border-ink'}`}><FoodMark type="veg" />Veg</button>
         </div>
+        {groups.map((g) => (
+          <div key={g.id} className="mb-6">
+            {g.name && <h2 className="mb-2.5 text-base">{g.name}</h2>}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">{g.list.map((i) => <DishCard key={i.id} item={i} count={counts.get(i.id) ?? 0} onClick={() => (i.variants.length || i.addons.length ? setPick(i) : add(i))} />)}</div>
+          </div>
+        ))}
         {!shown.length && <Empty>No dish found.</Empty>}
-        {(draft.lines.length > 0 || items.length > 0) && <button className="btn sticky bottom-3 mt-3 w-full shadow-lg lg:hidden" onClick={() => bill.current?.scrollIntoView()}>View order{draft.lines.length > 0 && `, ${draft.lines.reduce((n, l) => n + l.quantity, 0)} not sent`}</button>}
+        {(adding > 0 || items.length > 0) && <button className="btn sticky bottom-3 w-full shadow-lg lg:hidden" onClick={() => bill.current?.scrollIntoView()}>View order{adding > 0 && `, ${adding} not sent`}</button>}
       </section>
-      <aside ref={bill} aria-label="Current order" className="scroll-mt-[var(--bar)] flex flex-col border-line bg-white lg:overflow-y-auto lg:border-l">
-        <div className="flex items-center justify-between border-b border-line px-4 py-3"><h1 className="text-xl">{check ? placeOf(check) : seat.title}</h1>{check?.channel === 'dine_in' && <button className="btn-sm-line" onClick={() => setPanel('move')}>Move or merge</button>}</div>
-        <div className="flex-1 px-4 py-2">
+      <aside ref={bill} aria-label="Current order" className="scroll-mt-[var(--bar)] flex flex-col border-line bg-white max-lg:border-t lg:overflow-y-auto lg:border-l">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3"><div className="min-w-0"><h1 className="truncate text-xl">{check ? placeOf(check) : seat.title}</h1><p className="text-sm text-muted">{about}</p></div>{check?.channel === 'dine_in' && <button className="btn-sm-line shrink-0" onClick={() => setPanel('move')}>Move or merge</button>}</div>
+        <div className="flex flex-1 flex-col gap-3 p-4">
+          {needsGuest && <section aria-label="Guest" className="space-y-2.5 rounded-xl bg-surface p-3.5"><h2 className="text-base">{seat.channel === 'delivery' ? 'Deliver to' : 'Guest'}</h2>
+            <div className="grid grid-cols-2 gap-2.5">{guestField('name', 'Name', { maxLength: 80 })}{guestField('phone', seat.channel === 'delivery' ? 'Mobile' : 'Mobile (optional)', { type: 'tel', maxLength: 20 })}</div>{seat.channel === 'delivery' && guestField('address', 'Full address', { maxLength: 300 })}</section>}
+          {check && (check.guestPhone || check.address) && <p className="rounded-xl bg-surface p-3.5 text-sm">{check.guestPhone && <a className="link" href={`tel:+91${check.guestPhone}`}>{check.guestPhone}</a>}{check.address && <span className="block">{check.address}</span>}</p>}
           {orders.map((o) => (
-            <div key={o.id} className="border-b border-line py-2.5">
-              <p className="flex items-center justify-between text-sm text-muted"><span>KOT {o.kotNo}, {clock(o.createdAt)}, {o.source === 'qr' ? 'guest phone' : o.by}</span>{o.status === 'accepted' && <button className="link min-h-9 px-1" onClick={() => print(<KotSlip no={o.kotNo} place={placeOf(check)} at={o.createdAt} note={o.note} items={o.items} />)}>Print KOT</button>}</p>
-              {o.items.map((i) => (
-                <div key={i.id} className={`flex items-center justify-between gap-2 py-1 ${i.status === 'cancelled' ? 'text-muted line-through' : ''}`}>
-                  <span>{i.quantity} × {describe(i)}</span><span className="flex shrink-0 items-center gap-2"><span className="text-sm capitalize text-muted">{o.status === 'pending' ? 'waiting' : i.status}</span>{i.status !== 'cancelled' && <button aria-label={`Cancel ${i.name}`} onClick={() => setCancel(i)} className="size-9 rounded-md text-lg hover:bg-soft">×</button>}</span>
-                </div>
-              ))}
-              {o.status === 'accepted' && o.items.some((i) => i.status === 'ready') && <button disabled={busy} className="btn-sm-line mt-1 w-full" onClick={() => act(async () => { await request(`${base}/orders/${o.id}/advance`, { to: 'served' }); await refresh(); })}>Mark served</button>}
+            <div key={o.id} className="rounded-xl border border-line px-3.5 pt-1.5 pb-2.5">
+              <p className="flex min-h-10 items-center justify-between gap-2 text-sm"><span><b>KOT {o.kotNo}</b> <span className="text-muted">{[clock(o.createdAt), o.source === 'qr' ? 'guest phone' : o.by].filter(Boolean).join(', ')}</span></span>{o.status === 'accepted' && <button className="link min-h-9 shrink-0 px-1" onClick={() => print(<KotSlip no={o.kotNo} place={placeOf(check)} at={o.createdAt} note={o.note} items={o.items} />)}>Print KOT</button>}</p>
+              {o.items.map((i) => { const [label, tone] = o.status === 'pending' ? DISH.waiting : DISH[i.status]; return (
+                <div key={i.id} className="flex items-center gap-2 py-1">
+                  <span className={`min-w-0 flex-1 ${i.status === 'cancelled' ? 'text-muted line-through' : ''}`}><b className="tabular-nums">{i.quantity} ×</b> {describe(i)}</span>
+                  <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
+                  <span className="w-15 shrink-0 text-right tabular-nums">{i.status === 'cancelled' ? '' : rupees(i.quantity * i.unitPaise)}</span>
+                  {i.status !== 'cancelled' ? <button aria-label={`Cancel ${i.name}`} title="Cancel this dish" onClick={() => setCancel(i)} className="-mr-1.5 grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink"><Icon name="close" className="size-4" /></button> : <span className="-mr-1.5 size-9 shrink-0" />}
+                </div>); })}
+              {o.note && <p className="mt-1 text-sm font-medium text-warn">Note: {o.note}</p>}
+              {o.status === 'accepted' && o.items.some((i) => i.status === 'ready') && <button disabled={busy} className="btn-sm-line mt-1.5 w-full" onClick={() => act(async () => { await request(`${base}/orders/${o.id}/advance`, { to: 'served' }); await refresh(); })}>Mark served</button>}
             </div>
           ))}
-          {draft.lines.length > 0 && <h2 className="pt-3 text-base">New items</h2>}
-          {draft.lines.map((l, n) => (
-            <div key={n} className="flex items-center justify-between gap-2 py-1.5"><span className="min-w-0"><span className="block">{describe(l)}</span><span className="text-sm text-muted">{rupees(l.unit * l.quantity)}</span></span>
-              <span className="flex shrink-0 items-center rounded-md border border-ink/25"><button aria-label={`Remove one ${l.name}`} onClick={() => change(n, -1)} className="size-11 text-xl">−</button><b className="w-6 text-center">{l.quantity}</b><button aria-label={`Add one ${l.name}`} onClick={() => change(n, 1)} className="size-11 text-xl">+</button></span></div>
-          ))}
-          {!orders.length && !draft.lines.length && <p className="py-8 text-center text-muted">Tap a dish to add it.</p>}
-          {draft.lines.length > 0 && <div className="space-y-2.5 py-3">
-            <input aria-label="Note for the kitchen" placeholder="Note for the kitchen" maxLength={300} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className="field" />
-            {seat.channel !== 'dine_in' && !check && (['name', 'phone', ...(seat.channel === 'delivery' ? ['address'] : [])] as (keyof Draft['guest'])[]).map((f) => <input key={f} aria-label={`Guest ${f}`} placeholder={`Guest ${f}`} value={draft.guest[f]} onChange={(e) => setDraft({ ...draft, guest: { ...draft.guest, [f]: e.target.value } })} className="field" />)}
-          </div>}
+          {draft.lines.length > 0 && <section aria-label="New items" className="rounded-xl border-2 border-brand-dark/30 bg-soft px-3.5 pt-3 pb-3.5">
+            <h2 className="mb-1 flex items-baseline justify-between text-base">New items <span className="font-sans text-sm font-medium text-muted">Not sent yet</span></h2>
+            {draft.lines.map((l, n) => (
+              <div key={n} className="flex items-center justify-between gap-2 py-1.5"><span className="min-w-0"><span className="block font-medium">{describe(l)}</span><span className="text-sm text-muted tabular-nums">{rupees(l.unit * l.quantity)}</span></span>
+                <span className="flex shrink-0 items-center rounded-lg border border-ink/20 bg-white"><button aria-label={`Remove one ${l.name}`} onClick={() => change(n, -1)} className="size-11 text-xl">−</button><b className="w-6 text-center tabular-nums">{l.quantity}</b><button aria-label={`Add one ${l.name}`} onClick={() => change(n, 1)} className="size-11 text-xl">+</button></span></div>
+            ))}
+            <input aria-label="Note for the kitchen" placeholder="Note for the kitchen" maxLength={300} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className="field mt-2 bg-white" />
+          </section>}
+          {!orders.length && !draft.lines.length && <div className="my-auto flex flex-col items-center gap-2 py-8 text-center text-muted"><span className="grid size-14 place-items-center rounded-full bg-surface"><Icon name="dining" className="size-7" /></span><p className="font-semibold text-ink">No dishes yet</p><p>Tap a dish to add it to this order.</p></div>}
         </div>
-        <div className="sticky bottom-0 space-y-2 border-t border-line bg-white p-4">
+        {(items.length > 0 || draft.lines.length > 0) && <div className="sticky bottom-0 border-t border-line bg-white p-4">
           {draft.lines.length > 0
-            ? <button disabled={busy} onClick={send} className="btn w-full">{busy ? 'Sending' : `Send to kitchen, ${rupees(draftTotal)}`}</button>
-            : <BillButton total={sum(items)} disabled={!items.length || orders.some((o) => o.status === 'pending')} onClick={() => setPanel('bill')} />}
-        </div>
+            ? <>{sent > 0 && <dl className="mb-3">{amount('Sent earlier, before GST', sent)}</dl>}<button disabled={busy} onClick={send} className="btn w-full">{busy ? 'Sending' : `Send to kitchen, ${rupees(draftTotal)}`}</button></>
+            : <><dl className="mb-3 space-y-0.5">{amount('Subtotal', sent)}{tax.cgst + tax.sgst > 0 && amount(`GST ${settings.taxBp / 100}%`, tax.cgst + tax.sgst)}{tax.roundOff !== 0 && amount('Round off', tax.roundOff)}</dl><BillButton total={sent} disabled={orders.some((o) => o.status === 'pending')} onClick={() => setPanel('bill')} /></>}
+        </div>}
       </aside>
       {pick && <Choose item={pick} onClose={() => setPick(null)} onAdd={(v, a) => { add(pick, v, a); setPick(null); }} />}
       {panel === 'bill' && check && <Settle check={check} subtotal={sum(items)} onClose={() => setPanel(null)} onDone={(v) => { setPanel(null); setDone(v); void refresh(); }} />}
@@ -287,16 +316,21 @@ function Settle({ check, subtotal, onClose, onDone }: { check: Check; subtotal: 
   );
 }
 
+/** Each ticket has its own busy state, so working on one never locks the others. */
+function Advance({ to, run }: { to: 'preparing' | 'ready' | 'served'; run: () => Promise<void> }) {
+  const { busy, act } = useAction();
+  return <button disabled={busy} onClick={() => act(run)} className="btn-sm min-h-12! flex-1">{{ preparing: 'Start cooking', ready: 'Mark ready', served: 'Mark served' }[to]}</button>;
+}
+
 export function Kitchen() {
   const { live, base, refresh, print, menu } = useApp();
-  const { busy, act } = useAction();
   const [station, setStation] = useState('');
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15_000); return () => clearInterval(t); }, []);
   if (!live) return <Page title="Kitchen"><p>Loading tickets</p></Page>;
   const stations = [...new Set([...menu.items.map((i) => i.station), ...live.orders.flatMap((o) => o.items.map((i) => i.station))])].sort();
   const tickets = live.orders.filter((o) => o.status === 'accepted').map((o) => ({ ...o, items: o.items.filter((i) => ['new', 'preparing', 'ready'].includes(i.status) && (!station || i.station === station)) })).filter((o) => o.items.length);
-  const go = (o: LiveOrder, to: string) => act(async () => { await request(`${base}/orders/${o.id}/advance`, { to, station: station || null }); await refresh(); });
+  const go = async (o: LiveOrder, to: string) => { await request(`${base}/orders/${o.id}/advance`, { to, station: station || null }); await refresh(); };
   return (
     <Page title="Kitchen" action={<div className="flex gap-2"><select aria-label="Station" value={station} onChange={(e) => setStation(e.target.value)} className="field w-auto"><option value="">All stations</option>{stations.map((s) => <option key={s}>{s}</option>)}</select><button className="btn-sm-line" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}>Full screen</button></div>}>
       {tickets.length ? <ul className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{tickets.map((o) => {
@@ -309,7 +343,7 @@ export function Kitchen() {
             <p className={`flex justify-between ${late ? 'font-bold text-[#b42318]' : 'text-muted'}`}><span>{o.source === 'qr' ? 'Guest phone' : o.by}</span><span>{min} min{late ? ', late' : ''}</span></p>
             <ul className="my-3 border-t border-line pt-2 text-lg">{o.items.map((i) => <li key={i.id} className="flex justify-between gap-3 py-1"><span><b>{i.quantity} ×</b> {describe(i)}</span><span className="text-sm capitalize text-muted">{i.status}</span></li>)}</ul>
             {o.note && <p className="mb-3 rounded bg-soft p-2 font-semibold">{o.note}</p>}
-            <div className="flex gap-2"><button disabled={busy} onClick={() => go(o, next)} className="btn-sm min-h-12! flex-1">{{ preparing: 'Start cooking', ready: 'Mark ready', served: 'Mark served' }[next]}</button><button className="btn-sm-line" onClick={() => print(<KotSlip copy no={o.kotNo} place={place} at={o.createdAt} note={o.note} items={o.items} />)}>Reprint</button></div>
+            <div className="flex gap-2"><Advance to={next} run={() => go(o, next)} /><button className="btn-sm-line" onClick={() => print(<KotSlip copy no={o.kotNo} place={place} at={o.createdAt} note={o.note} items={o.items} />)}>Reprint</button></div>
           </li>
         );
       })}</ul> : <Empty>No tickets waiting{station ? ` at ${station}` : ''}.</Empty>}

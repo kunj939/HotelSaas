@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { billTotals, normaliseMobile, PAY_MODES, type PayMode } from '@tablebloom/shared';
 import { clock, describe, type Invoice, type MenuItem, newOperation, rupees } from '@/lib/client';
 import { nextOfflineRef, type OfflineBill } from '@/lib/offline';
-import { FoodMark } from '../FoodMark';
 import { Empty, Page, useApp } from './kit';
+import { DishCard } from './DishCard';
 import { Choose } from './Service';
 import { Receipt } from './slips';
 
@@ -50,7 +50,7 @@ export function OfflinePage() {
       {!offline ? <Empty>You are connected. {bills.queue.length ? '' : 'Every bill has reached the server. '}Use Tables for new orders.</Empty> : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div><input value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search dishes" placeholder="Search dishes" className="field mb-3" />
-            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">{shown.map((i) => <button key={i.id} disabled={!i.available} onClick={() => (i.variants.length || i.addons.length ? setPick(i) : add(i))} className="flex min-h-24 flex-col justify-between rounded-lg border border-line bg-white p-3 text-left hover:border-ink disabled:opacity-50"><span className="font-semibold leading-snug"><FoodMark type={i.foodType} /> {i.name}</span><b className="text-lg">{i.available ? rupees(i.variants[0]?.pricePaise ?? i.pricePaise) : 'Sold out'}</b></button>)}</div></div>
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">{shown.map((i) => <DishCard key={i.id} item={i} count={lines.filter((l) => l.itemId === i.id).reduce((n, l) => n + l.quantity, 0)} onClick={() => (i.variants.length || i.addons.length ? setPick(i) : add(i))} />)}</div></div>
           <section aria-label="Offline bill" className="self-start border-t-2 border-ink pt-3">
             <h2 className="text-lg">Takeaway bill</h2>
             {lines.map((l, n) => <div key={n} className="flex items-center justify-between gap-2 border-b border-line py-1.5"><span>{describe(l)}<span className="block text-sm text-muted">{rupees(l.unitPaise * l.quantity)}</span></span><span className="flex shrink-0 items-center rounded-md border border-ink/25"><button aria-label={`Remove one ${l.name}`} onClick={() => change(n, -1)} className="size-11 text-xl">−</button><b className="w-6 text-center">{l.quantity}</b><button aria-label={`Add one ${l.name}`} onClick={() => change(n, 1)} className="size-11 text-xl">+</button></span></div>)}

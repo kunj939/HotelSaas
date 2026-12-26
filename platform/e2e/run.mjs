@@ -398,6 +398,11 @@ try {
     await card.getByRole('button', { name: 'Accept' }).click(); await guest.getByText('Confirmed').waitFor(); await staff.getByRole('button', { name: /^Delivery, Kavya In the kitchen/ }).waitFor();
     await staff.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^In the kitchen/ }).click(); assert.equal(await staff.getByRole('button', { name: /^Table 1 Free/ }).count(), 0, 'the filter hides free tables');
     await staff.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^All/ }).click(); await staff.setViewportSize({ width: 360, height: 800 }); await fits(staff, 'tables at 360'); await shot(staff, 'floor-360');
+    await staff.getByRole('button', { name: 'New delivery' }).click(); await staff.getByLabel('Guest address').waitFor(); await fits(staff, 'new delivery at 360'); await shot(staff, 'pos-360');
+    await staff.getByRole('button', { name: 'Veg only' }).click(); await staff.getByRole('button', { name: /Butter Chicken/ }).waitFor({ state: 'detached' });
+    await staff.getByRole('button', { name: /Garlic Naan/ }).click(); await staff.getByRole('button', { name: 'Send to kitchen, ₹60' }).click(); await staff.getByText('Enter a mobile number for delivery').waitFor(); assert.equal(await staff.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Guest phone');
+    await staff.setViewportSize({ width: 1440, height: 900 }); await fits(staff, 'new delivery at 1440'); await shot(staff, 'pos-delivery-1440');
+    await staff.getByRole('button', { name: 'Remove one Garlic Naan' }).click();
     await guest.goto(`${WEB}/order/not-a-restaurant`); await guest.getByText('This restaurant is not taking online orders right now.').waitFor();
   }, 900, /status of (400|404)/)));
   await check('a waiter call rings on any screen, repeats, and stops when answered', () => page(390, (staff) => page(360, async (guest) => {
@@ -433,6 +438,7 @@ try {
     await team.getByRole('button', { name: 'Make a new demo restaurant' }).click(); const d = team.getByRole('dialog', { name: 'Your demo restaurant is ready' }); await d.waitFor({ timeout: 40_000 }); await shot(team, 'admin-demo');
     const text = await d.locator('pre').innerText(), password = /Password for every login: (\S+)/.exec(text)[1];
     await enter(owner, 'owner@demo.tablebloom.in', password); await owner.waitForURL('**/app'); await owner.getByRole('button', { name: /^Table 2 Ready/ }).waitFor(); await shot(owner, 'demo-tables');
+    await owner.getByRole('button', { name: /^Table 2 Ready/ }).click(); await owner.getByRole('button', { name: /^Bill ₹/ }).waitFor(); await shot(owner, 'pos-table-1280'); await owner.getByRole('button', { name: 'All tables' }).click();
     await view(owner, 'Kitchen'); await owner.getByText('Dal Makhani').first().waitFor(); await shot(owner, 'demo-kitchen');
     await view(owner, 'Reports'); await owner.getByText('Net sales').first().waitFor(); await shot(owner, 'demo-reports');
     await owner.goto(/Guest menu, table 12: (\S+)/.exec(text)[1]); await owner.getByText('Paneer Lababdar').first().waitFor();
