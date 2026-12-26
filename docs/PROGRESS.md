@@ -4,7 +4,7 @@ Read this first when resuming. Last updated 2026-12-26.
 
 ## State
 
-**Phases 1 to 3 and parts of 4 and 5 are built and tested on a local machine. Nothing is committed, pushed or deployed.** The PHP app was removed from this working folder on 2026-12-26 at the owner's request. It is still live on Hostinger and in Git at commit `24c0b48`. The owner has decided to retire it and confirmed that no real restaurant uses it, so no data or QR codes are carried over.
+**Phases 1 to 3 and parts of 4 and 5 are built and tested on a local machine. The code is on the `platform` branch. The API and a free database run on Render for testing; the website is being set up on Vercel.** The PHP app was removed from this working folder on 2026-12-26 at the owner's request. It is still live on Hostinger and in Git at commit `24c0b48`. The owner has decided to retire it and confirmed that no real restaurant uses it, so no data or QR codes are carried over.
 
 **Do not push this folder to `main` while Hostinger deploys from it: the push could take the live site down.** Use a separate branch until the cutover in `DEPLOYMENT.md`.
 
