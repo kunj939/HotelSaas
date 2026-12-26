@@ -66,5 +66,9 @@
   #screen, dialog { display: none !important; }
   #print-area { display: block; }
   .qr-sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; padding: 10mm; }
-  .qr-card { break-inside: avoid; border: 1px solid #000; border-radius: 4mm; padding: 6mm; text-align: center; }
+  .qr-card { break-inside: avoid; overflow: hidden; border: .5mm solid var(--color-brand-dark); border-radius: 5mm; padding-bottom: 4mm; text-align: center; color: var(--color-ink); background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .qr-name { padding: 4mm 5mm; background: var(--color-brand-dark); color: #fff; font: 800 16pt/1.2 var(--font-display); overflow-wrap: anywhere; text-wrap: balance; }
+  .qr-code { width: 66mm; margin: 2mm auto 0; }
+  .qr-title { padding: 0 5mm; font: 800 20pt/1.2 var(--font-display); overflow-wrap: anywhere; }
+  .qr-foot { margin-top: 3mm; font-size: 8pt; color: var(--color-muted); }
 }

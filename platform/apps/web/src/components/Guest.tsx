@@ -112,7 +112,7 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
   );
 }
 
-function Rate({ onSend }: { onSend: (rating: number, comment: string) => void }) {
+export function Rate({ onSend }: { onSend: (rating: number, comment: string) => void }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   return <div className="mt-4 border-t border-line pt-3"><p className="font-semibold">How was it? Only the restaurant sees this.</p><div className="mt-2 grid grid-cols-5 gap-2">{[1, 2, 3, 4, 5].map((n) => <button key={n} aria-label={`${n} out of 5`} aria-pressed={rating === n} onClick={() => setRating(n)} className={`min-h-11 rounded-md border-2 font-bold ${rating === n ? 'border-ink bg-soft' : 'border-line'}`}>{n}</button>)}</div>{rating > 0 && <><input aria-label="Comment" placeholder="Tell them more (optional)" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} className="field mt-2" /><button className="btn-sm mt-2 w-full" onClick={() => onSend(rating, comment)}>Send feedback</button></>}</div>;

@@ -1,10 +1,10 @@
 'use client';
-import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { can } from '@tablebloom/shared';
 import { request, useLoad } from '@/lib/client';
 import { Icon } from '../Icon';
 import { Modal, useAction, useApp } from './kit';
+import { Qr, QrCard } from './QrCard';
 
 interface Link { slug: string; on: boolean; delivery: boolean }
 
@@ -18,15 +18,12 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
   const { base, role, settings, print, say } = useApp();
   const { busy, act } = useAction();
   const { data, error, reload } = useLoad<Link>(`${base}/online-orders`);
-  const [qr, setQr] = useState('');
   const [copied, setCopied] = useState(false);
   const url = data ? `${location.origin}/order/${data.slug}` : '';
-  useEffect(() => { if (url) void QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then(setQr); }, [url]);
   const save = (on: boolean, delivery: boolean) => act(async () => { await request(`${base}/online-orders`, { on, delivery }); await reload(); say(on ? 'Online orders are on' : 'Online orders are off'); });
-  const code = <div className="mx-auto w-44" dangerouslySetInnerHTML={{ __html: qr }} />;
   return (
     <Modal title="Online order link" onClose={onClose}>
-      {error && <p role="alert" className="font-medium text-[#b42318]">{error}</p>}
+      {error && <p role="alert" className="font-medium text-[#b42318]">{error === 'Not found' ? 'The TableBloom server is an older version that does not have online orders yet. Update the server, then open this again.' : error}</p>}
       {!data ? !error && <p>Loading</p> : <>
         <p>Guests open this link, choose dishes and send an order. It appears on the Tables screen for you to accept.</p>
         {can(role, 'manage')
@@ -41,9 +38,9 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
             <button className="btn-sm" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy link'}</button>
             <a className="btn-sm-line" href={`https://wa.me/?text=${encodeURIComponent(`Order from ${settings.name} here: ${url}`)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
             <a className="btn-sm-line" href={url} target="_blank" rel="noreferrer">Open</a>
-            <button className="btn-sm-line" disabled={!qr} onClick={() => print(<div className="qr-sheet"><div className="qr-card"><p className="text-xl font-bold">{settings.name}</p><div className="my-3">{code}</div><p className="text-xl font-extrabold">Order for pickup{data.delivery && ' or delivery'}</p><p>Scan to see the menu and order</p></div></div>)}>Print QR</button>
+            <button className="btn-sm-line" onClick={() => print(<div className="qr-sheet"><QrCard name={settings.name} title={`Order for pickup${data.delivery ? ' or delivery' : ''}`} url={url} /></div>)}>Print QR</button>
           </div>
-          <div className="mt-5">{code}</div>
+          <Qr url={url} className="mx-auto mt-5 w-52" />
           <p className="mt-4 text-sm text-muted">Guests pay you at pickup{data.delivery && ' or on delivery'}. The link does not collect money. Turn it off when the kitchen closes.</p>
         </>}
       </>}

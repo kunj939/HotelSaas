@@ -2,10 +2,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { can, type Permission } from '@tablebloom/shared';
 import { type Menu, request, RequestError, type Settings, useLive } from '@/lib/client';
-import { Icon } from '../Icon';
+import { Icon, type IconName } from '../Icon';
 import { LogoMark } from '../Logo';
 import { AccountDialog } from './Account';
 import { AppProvider, usePrinter } from './kit';
+import { NavBar, type NavItem } from './NavBar';
 import { forgetCopies, prepareOffline, saved, unsentAnywhere, useOfflineBills } from '@/lib/offline';
 import { CustomersTabs, ReportsTabs, SettingsTabs, StockTabs } from './Growth';
 import { BillsPage, ExpensesPage, MenuPage, StaffPage, TablesPage } from './Office';
@@ -13,11 +14,11 @@ import { OfflinePage } from './Offline';
 import { Floor, Kitchen } from './Service';
 import { useBell } from './useBell';
 
-const VIEWS: { id: string; name: string; needs: Permission; View: () => React.ReactNode }[] = [
-  { id: 'tables', name: 'Tables', needs: 'order', View: Floor }, { id: 'kitchen', name: 'Kitchen', needs: 'kitchen', View: Kitchen }, { id: 'bills', name: 'Bills', needs: 'bill', View: BillsPage },
-  { id: 'reports', name: 'Reports', needs: 'reports', View: ReportsTabs }, { id: 'menu', name: 'Menu', needs: 'manage', View: MenuPage }, { id: 'stock', name: 'Stock', needs: 'stock', View: StockTabs },
-  { id: 'customers', name: 'Customers', needs: 'bill', View: CustomersTabs }, { id: 'expenses', name: 'Expenses', needs: 'reports', View: ExpensesPage }, { id: 'staff', name: 'Staff', needs: 'manage', View: StaffPage },
-  { id: 'qr', name: 'Tables and QR', needs: 'manage', View: TablesPage }, { id: 'settings', name: 'Settings', needs: 'manage', View: SettingsTabs },
+const VIEWS: { id: string; name: string; icon: IconName; needs: Permission; View: () => React.ReactNode }[] = [
+  { id: 'tables', icon: 'dining', name: 'Tables', needs: 'order', View: Floor }, { id: 'kitchen', icon: 'kitchen', name: 'Kitchen', needs: 'kitchen', View: Kitchen }, { id: 'bills', icon: 'captain', name: 'Bills', needs: 'bill', View: BillsPage },
+  { id: 'reports', icon: 'chart', name: 'Reports', needs: 'reports', View: ReportsTabs }, { id: 'menu', icon: 'menu', name: 'Menu', needs: 'manage', View: MenuPage }, { id: 'stock', icon: 'stock', name: 'Stock', needs: 'stock', View: StockTabs },
+  { id: 'customers', icon: 'guests', name: 'Customers', needs: 'bill', View: CustomersTabs }, { id: 'expenses', icon: 'wallet', name: 'Expenses', needs: 'reports', View: ExpensesPage }, { id: 'staff', icon: 'staff', name: 'Staff', needs: 'manage', View: StaffPage },
+  { id: 'qr', icon: 'qr', name: 'Tables and QR', needs: 'manage', View: TablesPage }, { id: 'settings', icon: 'settings', name: 'Settings', needs: 'manage', View: SettingsTabs },
 ];
 interface Place { base: string; outletName: string; role: string; userName: string }
 
@@ -80,15 +81,17 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   if (!menu || !settings) return <Notice text="Loading menu and settings" />;
   const Current = view === 'offline' ? OfflinePage : views.find((v) => v.id === view)?.View;
   const waiting = (live?.orders.filter((o) => o.status === 'pending').length ?? 0) + bell.calls;
+  const nav: NavItem[] = views.map(({ id, name, icon }) => ({ id, name, icon, badge: id === 'tables' ? waiting : 0 }));
+  if (can(role, 'bill') && (offline || bills.queue.length > 0 || view === 'offline')) nav.unshift({ id: 'offline', name: 'Offline bills', icon: 'captain', badge: bills.queue.length, alert: true });
   return (
     <AppProvider value={{ base, role, userName: place.userName, live, offline, bills, refresh: () => refresh(true), menu, reloadMenu, settings, reloadSettings, print, say }}>
       <div id="screen" className="min-h-dvh [--bar:112px] xl:[--bar:64px]">
-        <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:gap-x-2 xl:flex-nowrap xl:content-center">
+        <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:gap-x-3 xl:px-6 xl:flex-nowrap xl:content-center">
           <LogoMark className="text-[22px]" />
-          {places.length > 1 ? <select aria-label="Outlet" value={places.indexOf(place)} onChange={(e) => choose(Number(e.target.value))} className="field w-auto max-w-44 font-bold max-sm:max-w-32">{places.map((p, i) => <option key={p.base} value={i}>{p.outletName}</option>)}</select> : <b className="max-w-40 truncate max-sm:max-w-32 text-lg max-xl:mr-auto max-xl:h-14 max-xl:content-center">{settings.name}</b>}
-          <nav aria-label="Dashboard" className="flex gap-0.5 overflow-x-auto max-xl:order-last max-xl:w-full xl:flex-1">{views.map((v) => <button key={v.id} aria-current={view === v.id ? 'page' : undefined} onClick={() => go(v.id)} className={`min-h-11 shrink-0 rounded-md px-2.5 text-[15px] font-medium ${view === v.id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{v.name}{v.id === 'tables' && waiting > 0 && <span className="ml-1.5 rounded bg-brand-dark px-1.5 text-white">{waiting}</span>}</button>)}{can(role, 'bill') && (offline || bills.queue.length > 0 || view === 'offline') && <button aria-current={view === 'offline' ? 'page' : undefined} onClick={() => go('offline')} className={`order-first min-h-11 shrink-0 rounded-md px-2.5 text-[15px] font-bold ${view === 'offline' ? 'bg-ink text-white' : 'text-[#8f1d13] hover:bg-soft'}`}>Offline bills{bills.queue.length > 0 && ` (${bills.queue.length})`}</button>}</nav>
-          <button data-bell title={bell.on && !bell.ready ? 'Tap for sound' : 'Sound for guest calls and orders'} aria-pressed={bell.on && bell.ready} aria-label={bell.on ? (bell.ready ? 'Sound on' : 'Tap for sound') : 'Sound off'} onClick={bell.toggle} className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold ${bell.on && !bell.ready ? 'bg-[#fdf5e6]' : ''}`}><Icon name={bell.on && bell.ready ? 'bell' : 'bellOff'} /><span className="max-md:hidden xl:max-[1400px]:hidden">{bell.on ? (bell.ready ? 'Sound on' : 'Tap for sound') : 'Sound off'}</span></button>
-          <button onClick={() => setAccount(true)} className="min-h-11 shrink-0 px-2 text-sm font-semibold">Account</button>
+          {places.length > 1 ? <select aria-label="Outlet" value={places.indexOf(place)} onChange={(e) => choose(Number(e.target.value))} className="field w-auto max-w-44 font-bold max-sm:max-w-32">{places.map((p, i) => <option key={p.base} value={i}>{p.outletName}</option>)}</select> : <b className="max-w-40 truncate max-sm:max-w-32 text-lg max-xl:mr-auto max-xl:h-14 max-xl:content-center xl:mr-3">{settings.name}</b>}
+          <NavBar items={nav} view={view} go={go} />
+          <button data-bell title={bell.on && !bell.ready ? 'Tap for sound' : 'Sound for guest calls and orders'} aria-pressed={bell.on && bell.ready} aria-label={bell.on ? (bell.ready ? 'Sound on' : 'Tap for sound') : 'Sound off'} onClick={bell.toggle} className={`flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold ${bell.on && !bell.ready ? 'bg-[#fdf5e6]' : ''}`}><Icon name={bell.on && bell.ready ? 'bell' : 'bellOff'} />{bell.on && !bell.ready && <span className="max-md:hidden">Tap for sound</span>}</button>
+          <button onClick={() => setAccount(true)} aria-label="Account" title={`Account, ${place.userName}`} className="grid size-11 shrink-0 place-items-center rounded-full"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-ink text-sm font-bold text-white uppercase">{place.userName.trim().charAt(0) || 'A'}</span></button>
         </header>
         {offline && <p role="alert" className="sticky top-[var(--bar)] z-10 bg-[#8f1d13] px-4 py-2.5 text-center font-semibold text-white">No connection. New orders are not reaching the kitchen, and this screen may be out of date.{can(role, 'bill') && view !== 'offline' && <button onClick={() => go('offline')} className="ml-3 underline underline-offset-4">Make a bill offline</button>}</p>}
         <main>{Current ? <Current key={view} /> : <p className="p-8">Your role has no screens yet. Ask the owner.</p>}</main>

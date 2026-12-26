@@ -286,6 +286,20 @@ describe('guest QR', () => {
     await ok('', url(9, `/orders/${o.id}/feedback`), { rating: 5 }, true);
     expect((await call('', url(9, `/orders/${o.id}/feedback`), { rating: 1 }, true)).status).toBe(409);
   });
+  it('takes one answer per visit from the feedback code on the table', async () => {
+    const state = async () => (await ok('', url(13, '/feedback'), undefined, true)).state;
+    expect(await state()).toBe('none');
+    expect((await call('', url(13, '/feedback'), { rating: 4 }, true)).status).toBe(409);
+    await ok('captain', '/orders', order(13, [['Garlic Naan', 1]])); await ok('captain', '/orders', order(13, [['Garlic Naan', 1]]));
+    await ok('cashier', `/checks/${(await checkAt(13)).id}/settle`, pay(12600));
+    expect(await state()).toBe('open');
+    expect((await call('', url(13, '/feedback'), { rating: 6 }, true)).status).toBe(400);
+    const codes = (await Promise.all([1, 2].map(() => call('', url(13, '/feedback'), { rating: 4, comment: 'Good naan' }, true)))).map((r) => r.status).sort();
+    expect(codes).toEqual([200, 409]); expect(await state()).toBe('rated');
+    expect((await ok('owner', '/customers')).feedback[0]).toMatchObject({ rating: 4, comment: 'Good naan', table: tables[13].name });
+    await ok('captain', '/orders', order(13, [['Garlic Naan', 1]])); expect(await state()).toBe('open');
+    await ok('cashier', `/checks/${(await checkAt(13)).id}/settle`, pay(6300));
+  });
   it('frees the table when the only order is rejected, and limits waiting orders', async () => {
     const o = await ok('', url(10, '/orders'), guestOrder(), true);
     await ok('captain', `/orders/${o.id}/decide`, { accept: false });

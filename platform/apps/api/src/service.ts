@@ -340,6 +340,26 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
   }
   app.post('/v1/public/tables/:token/orders/:id/feedback', (req) => atTable(req, (c) => feedback(c, (req.params as { id: string }).id, req.body)));
 
+  // The feedback code on a table. It belongs to the latest visit there: one answer per visit, until two hours after the bill.
+  async function visitAt(c: Scope & { table: { id: string } }) {
+    return (await c.t.query(`SELECT o.id,EXISTS (SELECT 1 FROM feedback f JOIN orders x ON x.id=f.order_id WHERE x.check_id=k.id) AS rated FROM orders o JOIN checks k ON k.id=o.check_id
+      WHERE k.table_id=$1 AND k.status<>'void' AND o.status='accepted' AND (k.closed_at IS NULL OR k.closed_at>now()-interval '2 hours') ORDER BY k.opened_at DESC,o.created_at DESC LIMIT 1`, [c.table.id])).rows[0] as { id: string; rated: boolean } | undefined;
+  }
+  app.get('/v1/public/tables/:token/feedback', (req) => atTable(req, async (c) => {
+    const v = await visitAt(c);
+    return { restaurant: { name: c.outlet.name }, table: c.table.name, state: !v ? 'none' : v.rated ? 'rated' : 'open' };
+  }));
+  app.post('/v1/public/tables/:token/feedback', async (req) => {
+    await rateLimit(db, cfg, 'guest-feedback', (req.params as { token: string }).token, 12, 60);
+    return atTable(req, async (c) => {
+      await c.t.query('SELECT 1 FROM restaurant_tables WHERE id=$1 FOR UPDATE', [c.table.id]); // two phones at one table answer one after the other
+      const v = await visitAt(c);
+      if (!v) throw new ApiError(409, 'You can send feedback after your order is confirmed.');
+      if (v.rated) throw new ApiError(409, 'Feedback was already sent for this visit.');
+      return feedback(c, v.id, req.body);
+    });
+  });
+
   // Online orders for pickup or delivery, from the restaurant's own link.
   on('GET', '/online-orders', 'order', null, async (c) => {
     const l = (await c.t.query('SELECT delivery FROM order_links WHERE outlet_id=$1', [c.outlet.id])).rows[0];

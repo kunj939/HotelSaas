@@ -1,10 +1,11 @@
 'use client';
-import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { can, ROLES, STATIONS } from '@tablebloom/shared';
 import { clock, type Invoice, type MenuItem, type Option, request, RequestError, rupees, toPaise, useLoad } from '@/lib/client';
 import { Empty, Field, form, Modal, Page, Table, useAction, useApp } from './kit';
 import { FoodMark } from '../FoodMark';
+import { Icon } from '../Icon';
+import { Qr, QrCard } from './QrCard';
 import { SendBill } from './SendBill';
 import { Receipt } from './slips';
 
@@ -85,21 +86,28 @@ export function TablesPage() {
   const { base, print, settings } = useApp();
   const { busy, act } = useAction();
   const { data, error, reload } = useLoad<{ tables: TableRow[] }>(`${base}/tables`);
-  const [codes, setCodes] = useState<Record<string, string>>({});
   const url = (t: TableRow) => `${location.origin}/t/${t.token}`;
-  useEffect(() => { void Promise.all((data?.tables ?? []).map(async (t) => [t.id, await QRCode.toString(url(t), { type: 'svg', margin: 1, errorCorrectionLevel: 'M' })] as const)).then((x) => setCodes(Object.fromEntries(x))); }, [data]);
-  const card = (t: TableRow) => <div key={t.id} className="qr-card"><p className="text-xl font-bold">{settings.name}</p><div className="mx-auto my-3 w-48" dangerouslySetInnerHTML={{ __html: codes[t.id] ?? '' }} /><p className="text-2xl font-extrabold">Table {t.name}</p><p>Scan to see the menu and order</p></div>;
+  const card = (t: TableRow) => <QrCard key={t.id} name={settings.name} title={`Table ${t.name}`} url={url(t)} />;
+  const [feedback, setFeedback] = useState<TableRow | null>(null);
+  const feedbackUrl = (t: TableRow) => `${location.origin}/f/${t.token}`;
+  const feedbackCard = (t: TableRow) => <QrCard key={t.id} name={settings.name} title="How was your meal?" note={`Table ${t.name}. Only the restaurant sees your answer.`} url={feedbackUrl(t)} />;
   return (
-    <Page title="Tables and QR" action={<button className="btn-sm" disabled={!data?.tables.length} onClick={() => print(<div className="qr-sheet">{data!.tables.map(card)}</div>)}>Print all QR cards</button>}>
+    <Page title="Tables and QR" action={<div className="flex flex-wrap gap-2"><button className="btn-sm-line disabled:opacity-50" disabled={!data?.tables.length} onClick={() => print(<div className="qr-sheet">{data!.tables.map(feedbackCard)}</div>)}>Print feedback cards</button><button className="btn-sm" disabled={!data?.tables.length} onClick={() => print(<div className="qr-sheet">{data!.tables.map(card)}</div>)}>Print all QR cards</button></div>}>
       <Problem text={error} />
       <form className="mb-8 grid items-end gap-3 sm:grid-cols-[1fr_1fr_110px_auto]" onSubmit={(e) => { const el = e.currentTarget, f = form(e); void act(async () => { await request(`${base}/tables`, { name: f.name, floor: f.floor, seats: Number(f.seats) }); el.reset(); await reload(); }); }}>
         <Field label="Table name"><input name="name" required maxLength={20} className="field" /></Field><Field label="Floor or area"><input name="floor" required defaultValue="Main floor" maxLength={40} className="field" /></Field><Field label="Seats"><input name="seats" type="number" min={1} max={100} defaultValue={4} required className="field" /></Field><button disabled={busy} className="btn">Add table</button>
       </form>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data?.tables.map((t) => (
-        <li key={t.id} className="rounded-lg border border-line p-4 text-center"><div className="mx-auto w-32" dangerouslySetInnerHTML={{ __html: codes[t.id] ?? '' }} /><p className="mt-2 font-bold">Table {t.name}</p><p className="text-sm text-muted">{t.floor}, {t.seats} seats</p>
+        <li key={t.id} className="rounded-lg border border-line p-4 text-center"><Qr url={url(t)} className="mx-auto w-40" /><p className="mt-2 font-bold">Table {t.name}</p><p className="text-sm text-muted">{t.floor}, {t.seats} seats</p>
+          <button className="btn-sm-line mt-3 w-full gap-2" onClick={() => setFeedback(t)}><Icon name="chat" />Feedback QR</button>
           <div className="mt-3 flex flex-wrap justify-center gap-x-4"><a className="link flex min-h-10 items-center" href={url(t)} target="_blank" rel="noreferrer">Open</a><button className="link min-h-10" onClick={() => print(<div className="qr-sheet">{card(t)}</div>)}>Print</button>
-            <button className="link min-h-10" onClick={() => { if (confirm(`Make a new code for table ${t.name}? The printed one will stop working.`)) void act(async () => { await request(`${base}/tables/${t.id}/new-code`, {}); await reload(); }); }}>New code</button>
+            <button className="link min-h-10" onClick={() => { if (confirm(`Make a new code for table ${t.name}? Its printed order and feedback codes will stop working.`)) void act(async () => { await request(`${base}/tables/${t.id}/new-code`, {}); await reload(); }); }}>New code</button>
             <button className="link min-h-10" onClick={() => { if (confirm(`Remove table ${t.name}?`)) void act(async () => { await request(`${base}/tables/${t.id}/archive`, {}); await reload(); }); }}>Remove</button></div></li>))}</ul>
+      {feedback && <Modal title={`Feedback, table ${feedback.name}`} onClose={() => setFeedback(null)}>
+        <p>Guests at this table scan this code to rate their visit. Only you see the answers, under Customers.</p>
+        <Qr url={feedbackUrl(feedback)} className="mx-auto my-4 w-60" />
+        <div className="flex gap-2"><button className="btn-sm flex-1" onClick={() => print(<div className="qr-sheet">{feedbackCard(feedback)}</div>)}>Print</button><a className="btn-sm-line flex-1" href={feedbackUrl(feedback)} target="_blank" rel="noreferrer">Open</a></div>
+      </Modal>}
     </Page>
   );
 }

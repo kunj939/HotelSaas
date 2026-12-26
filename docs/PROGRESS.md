@@ -27,6 +27,7 @@ Read this first when resuming. Last updated 2026-12-26.
 | Plan payments through PayU, or by UPI with a reference; the team approves in `/admin` | Built and tested against a stand-in for PayU. Needs the PayU key and salt; no real or PayU test payment made yet. Autopay is not built |
 | Online order link for pickup and delivery, `/order/<address>`, accepted by staff on Tables | Done. Guests pay at pickup or on delivery |
 | Bell for guest calls and orders on every staff screen; repeats until answered; on by default | Done. A browser needs one tap on the page before it can play sound |
+| Feedback QR code for each table, `/f/<code>`: one answer per visit, seen under Customers | Done |
 | Demo restaurant for showing to owners: `/admin`, Restaurants, Demo restaurant | Done. Sample data, new password each time |
 | Send a bill to the guest's mobile: one click, or through the cashier's own WhatsApp | One click is off until a Meta bill template is set up on Render; no real message sent yet. The other way works now |
 | WhatsApp alert for demo requests | Built and tested against a stand-in for Meta. Off until set up on Render; no real message sent yet |
@@ -38,7 +39,7 @@ Read this first when resuming. Last updated 2026-12-26.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 68 of 68 pass |
+| API tests on real PostgreSQL | 69 of 69 pass |
 | Website logic | 6 of 6 pass |
 | Browser checks in Chrome | 32 of 32 pass |
 | Type check and builds | Pass |

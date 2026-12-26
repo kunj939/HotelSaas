@@ -62,7 +62,12 @@ async function signIn(p, who) {
   await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForURL('**/app');
 }
 const shot = async (p, name, opts) => { if (shots) await p.screenshot({ path: path.join(shots, `${name}.png`), ...opts }); };
-const view = (p, name) => p.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name }).click();
+// Screens that are not used all day sit under More.
+const view = async (p, name) => {
+  const nav = p.getByRole('navigation', { name: 'Dashboard' }), b = nav.getByRole('button', { name }); await nav.waitFor();
+  if (!(await b.count())) await nav.getByRole('button', { name: 'More' }).click();
+  await b.click();
+};
 async function page(width, fn, height = 900, expected) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
@@ -324,6 +329,9 @@ try {
     await lassi.getByRole('button', { name: 'Mark sold out' }).click(); await lassi.getByRole('button', { name: 'Make available' }).waitFor(); await shot(p, 'app-menu');
     await view(p, 'Tables and QR'); await p.getByLabel('Table name').fill('99'); await p.getByRole('button', { name: 'Add table' }).click(); await p.getByText('Table 99').waitFor();
     await p.locator('li svg').first().waitFor(); await p.getByRole('button', { name: 'Print all QR cards' }).click(); assert.equal(await p.locator('#print-area .qr-card svg').count(), 21); await shot(p, 'app-qr');
+    await p.getByRole('button', { name: 'Feedback QR' }).first().click(); const fb = p.getByRole('dialog', { name: /^Feedback, table/ }); await fb.locator('svg').waitFor(); await shot(p, 'app-feedback-qr');
+    const guest = await p.context().newPage(); await guest.goto(await fb.getByRole('link', { name: 'Open' }).getAttribute('href')); await guest.getByRole('heading', { name: 'Bloom Bistro' }).waitFor(); await guest.setViewportSize({ width: 360, height: 800 }); await shot(guest, 'feedback-360'); await guest.close();
+    await fb.getByRole('button', { name: 'Close' }).click(); await p.getByRole('navigation', { name: 'Dashboard' }).getByRole('button', { name: 'More' }).click(); await shot(p, 'app-more'); await p.keyboard.press('Escape');
     await view(p, 'Stock'); await p.getByLabel('Dish').selectOption({ label: 'Dal Makhani' }); await p.getByLabel(/^Butter/).fill('25'); await p.getByRole('button', { name: 'Save recipe' }).click(); await p.getByText('Recipe saved').waitFor();
     await view(p, 'Expenses'); await p.getByLabel('Category').fill('Gas'); await p.getByLabel('Amount in rupees').fill('1850.50'); await p.getByRole('button', { name: 'Add expense' }).click(); await p.getByRole('cell', { name: '₹1,850.50' }).waitFor();
     await view(p, 'Staff'); await p.getByLabel('Name', { exact: true }).fill('Neha'); await p.getByLabel('Email for sign-in').fill('neha@bloom.test'); await p.getByLabel('Starting password').fill('neha-first-pass'); await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('cell', { name: 'neha@bloom.test' }).waitFor();
@@ -363,7 +371,7 @@ try {
     await view(p, 'Settings'); await tab('Website'); const link = p.getByRole('link', { name: 'Open website' }); await link.waitFor(); const url = await link.getAttribute('href');
     await view(p, 'Reports'); await tab('Outlets'); await p.getByRole('button', { name: 'Add outlet' }).click();
     const f = p.getByRole('dialog'); await f.getByLabel('Outlet name').fill('Bloom Express'); await f.getByLabel('City').fill('Jaipur'); await f.getByLabel('Bill prefix').fill('BX'); await f.getByRole('button', { name: 'Add outlet' }).click();
-    await p.getByLabel('Outlet', { exact: true }).waitFor(); await view(p, 'Reports'); await tab('Outlets'); await p.getByRole('cell', { name: 'All outlets' }).waitFor(); assert.equal(await p.getByRole('navigation', { name: 'Dashboard' }).evaluate((n) => n.scrollWidth - n.clientWidth), 0, 'every tab must be visible at 1280px'); await shot(p, 'app-outlets');
+    await p.getByLabel('Outlet', { exact: true }).waitFor(); await view(p, 'Reports'); await tab('Outlets'); await p.getByRole('cell', { name: 'All outlets' }).waitFor(); assert.equal(await p.getByRole('navigation', { name: 'Dashboard' }).evaluate((n) => n.firstElementChild.scrollWidth - n.firstElementChild.clientWidth), 0, 'every tab must be visible at 1280px'); await shot(p, 'app-outlets');
     await p.goto(url); await p.getByRole('heading', { level: 1, name: 'Bloom Bistro' }).waitFor(); await p.getByText('Every day, 11 am to 11 pm').waitFor(); await shot(p, 'restaurant-site', { fullPage: true });
     await p.setViewportSize({ width: 360, height: 800 }); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   }));
