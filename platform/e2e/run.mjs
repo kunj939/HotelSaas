@@ -383,6 +383,17 @@ try {
     await enter(owner, 'owner@e2e.test', 'starting-pass-1'); await owner.getByText('Incorrect email or password.').waitFor();
     await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Tables' }).waitFor();
   }, 800, /status of 401/)));
+  await check('team makes a demo restaurant and its owner sees a busy day', () => page(1280, (team) => page(1280, async (owner) => {
+    const enter = async (p, email, password) => { await p.goto(`${WEB}/login`); await p.getByLabel('Email').fill(email); await p.getByLabel('Password').fill(password); await p.getByRole('button', { name: 'Sign in' }).click(); };
+    await enter(team, 'admin@bloom.test', 'bloom-demo-1234'); await team.waitForURL('**/admin'); await team.getByRole('button', { name: 'Demo restaurant' }).click();
+    await team.getByRole('button', { name: 'Make a new demo restaurant' }).click(); const d = team.getByRole('dialog', { name: 'Your demo restaurant is ready' }); await d.waitFor({ timeout: 40_000 }); await shot(team, 'admin-demo');
+    const text = await d.locator('pre').innerText(), password = /Password for every login: (\S+)/.exec(text)[1];
+    await enter(owner, 'owner@demo.tablebloom.in', password); await owner.waitForURL('**/app'); await owner.getByRole('button', { name: /^Table 2 Ready/ }).waitFor(); await shot(owner, 'demo-tables');
+    await view(owner, 'Kitchen'); await owner.getByText('Dal Makhani').first().waitFor(); await shot(owner, 'demo-kitchen');
+    await view(owner, 'Reports'); await owner.getByText('Net sales').first().waitFor(); await shot(owner, 'demo-reports');
+    await owner.goto(/Guest menu, table 12: (\S+)/.exec(text)[1]); await owner.getByText('Paneer Lababdar').first().waitFor();
+    await owner.goto(/Restaurant website: (\S+)/.exec(text)[1]); await owner.getByRole('heading', { level: 1, name: 'Bloom Bistro' }).waitFor();
+  })));
   await Promise.all([360, 768, 1280].map((w) => check(`every app screen fits at ${w}px`, () => page(w, async (p) => {
     // Measure only after the screen's own data has arrived. The live-update stream never ends, so it is not counted.
     let open = 0, last = Date.now(); const own = (r) => ['fetch', 'xhr'].includes(r.resourceType()) && !/stream|events/.test(r.url());

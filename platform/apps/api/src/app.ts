@@ -7,6 +7,7 @@ import { type Db, scoped, type Tx } from './db';
 import { parse, uuid } from './http';
 import { adminRoutes } from './admin';
 import { alertDemo } from './alert';
+import { demoRoutes } from './demo';
 import { growthRoutes } from './growth';
 import { officeRoutes } from './office';
 import { paymentRoutes, PAYU_RETURN } from './payments';
@@ -78,6 +79,7 @@ export function buildApp(cfg: Config, db: Db) {
   });
 
   paymentRoutes(app, cfg, db);
+  demoRoutes(app, db);
 
   app.post('/v1/auth/login', async (req, reply) => {
     const b = parse(loginSchema, req.body);

@@ -68,10 +68,11 @@ export function Admin() {
 }
 
 function Restaurants({ fail, add, onLogin }: { fail: (e: unknown) => void; add: () => void; onLogin: (l: Login) => void }) {
-  const { rows, pager } = usePages<Restaurant>(loadRestaurants, fail);
+  const { rows, reload, pager } = usePages<Restaurant>(loadRestaurants, fail);
   const [reset, setReset] = useState<{ r: Restaurant; email: string } | null>(null);
+  const [demo, setDemo] = useState(false);
   return (
-    <Page title="Restaurants" action={<button className="btn-sm" onClick={add}>Add restaurant</button>}>
+    <Page title="Restaurants" action={<div className="flex flex-wrap gap-2"><button className="btn-sm-line" onClick={() => setDemo(true)}>Demo restaurant</button><button className="btn-sm" onClick={add}>Add restaurant</button></div>}>
       {rows?.length === 0 ? <Empty>No restaurants yet. Add the first one.</Empty> : (
         <Table head={['Restaurant', 'Owner', 'Plan', 'Outlets', 'Added']}>{rows?.map((r) => (
           <tr key={r.id} className="align-top"><td><b>{r.name}</b><br /><span className="text-sm text-muted">{r.city}</span></td>
@@ -80,6 +81,7 @@ function Restaurants({ fail, add, onLogin }: { fail: (e: unknown) => void; add: 
         ))}</Table>
       )}
       {pager}
+      {demo && <DemoRestaurant onClose={() => setDemo(false)} onMade={reload} />}
       {reset && <Modal title={`New password for ${reset.email}`} onClose={() => setReset(null)}>
         <p className="mb-4">The owner is signed out on every device.</p>
         <SaveForm label="Set password" save={async (f) => { await request(`/v1/admin/restaurants/${reset.r.id}/owner-password`, { email: reset.email, password: f.password }); setReset(null); onLogin({ restaurant: reset.r.name, email: reset.email, password: f.password! }); }}>
@@ -87,6 +89,38 @@ function Restaurants({ fail, add, onLogin }: { fail: (e: unknown) => void; add: 
         </SaveForm>
       </Modal>}
     </Page>
+  );
+}
+
+interface Demo { name: string; password: string; logins: { role: string; name: string; email: string }[]; websitePath: string; guestPath: string }
+
+function DemoRestaurant({ onClose, onMade }: { onClose: () => void; onMade: () => Promise<void> }) {
+  const [demo, setDemo] = useState<Demo | null>(null);
+  const [copied, setCopied] = useState(false);
+  const text = demo ? [`${demo.name} (sample data)`, `Sign in: ${location.origin}/login`, `Password for every login: ${demo.password}`, ...demo.logins.map((l) => `${l.role[0]!.toUpperCase()}${l.role.slice(1)}: ${l.email}`), `Guest menu, table 12: ${location.origin}${demo.guestPath}`, `Restaurant website: ${location.origin}${demo.websitePath}`].join('\n') : '';
+  if (!demo) {
+    return (
+      <Modal title="Demo restaurant" onClose={onClose}>
+        <p>This makes Bloom Bistro, a sample restaurant to show to owners. It has a menu, 20 tables, staff logins, live orders and four weeks of bills.</p>
+        <p className="my-4 font-semibold">If a demo restaurant already exists, it is replaced. Its logins and QR codes stop working.</p>
+        <SaveForm label="Make a new demo restaurant" save={async () => { setDemo(await request<Demo>('/v1/admin/demo-restaurant', {})); await onMade(); }}><p className="text-sm text-muted">This can take up to a minute.</p></SaveForm>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title="Your demo restaurant is ready" onClose={onClose} wide>
+      <p className="font-semibold">Save these now. The password is shown only once.</p>
+      <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-lg bg-soft p-4 font-sans break-words">{text}</pre>
+      <div className="mt-3 flex flex-wrap gap-2"><button className="btn-sm" onClick={() => { void navigator.clipboard?.writeText(text).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy details'}</button><a className="btn-sm-line" href={demo.guestPath} target="_blank" rel="noreferrer">Open guest menu</a><a className="btn-sm-line" href={demo.websitePath} target="_blank" rel="noreferrer">Open website</a></div>
+      <h3 className="mt-7 text-lg">What to show the owner</h3>
+      <ol className="mt-2 list-decimal space-y-2 pl-5">
+        <li>Open the guest menu on your phone and order a dish for table 12.</li>
+        <li>Sign in as the captain on a laptop and accept the order under Tables.</li>
+        <li>Open Kitchen and mark the dish ready.</li>
+        <li>Sign in as the cashier, open the table and make the bill.</li>
+        <li>Sign in as the owner and open Reports. Today’s sales include that bill.</li>
+      </ol>
+    </Modal>
   );
 }
 

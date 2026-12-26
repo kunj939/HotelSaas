@@ -25,6 +25,7 @@ Read this first when resuming. Last updated 2026-12-26.
 | Loyalty points, WhatsApp bill sharing, restaurant website | Done |
 | Several outlets, profit by dish, forecast, insights | Done |
 | Plan payments through PayU, or by UPI with a reference; the team approves in `/admin` | Built and tested against a stand-in for PayU. Needs the PayU key and salt; no real or PayU test payment made yet. Autopay is not built |
+| Demo restaurant for showing to owners: `/admin`, Restaurants, Demo restaurant | Done. Sample data, new password each time |
 | WhatsApp alert for demo requests | Built and tested against a stand-in for Meta. Off until set up on Render; no real message sent yet |
 | Team screen `/admin`: add restaurants, reset owner passwords, demo requests | Done |
 | Password change for everyone; managers can reset staff | Done |
@@ -34,9 +35,9 @@ Read this first when resuming. Last updated 2026-12-26.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 62 of 62 pass |
+| API tests on real PostgreSQL | 64 of 64 pass |
 | Website logic | 6 of 6 pass |
-| Browser checks in Chrome | 28 of 28 pass |
+| Browser checks in Chrome | 29 of 29 pass |
 | Type check and builds | Pass |
 
 | Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |

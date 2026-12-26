@@ -9,6 +9,7 @@ import { billTotals } from '@tablebloom/shared';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createPool, type Db, migrate, scoped } from '../src/db';
+import { ensureDemo } from '../src/demo';
 import { DEMO_PASSWORD, seedDemo } from '../src/seed';
 import { createRestaurant } from '../src/setup';
 
@@ -57,6 +58,50 @@ afterAll(async () => {
   await app?.close(); await db?.end(); await root?.end(); await server?.stop();
   if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }, 30_000);
+
+describe('demo restaurant for the team', () => {
+  const press = (who: string) => call(who, '/v1/admin/demo-restaurant', {}, true);
+  const signIn = async (who: string, email: string, password: string) => {
+    const r = await app.inject({ method: 'POST', url: '/v1/auth/login', headers: { origin: ORIGIN }, payload: { email, password } });
+    if (r.statusCode === 200) cookies[who] = `tb_session=${r.cookies[0]!.value}`;
+    return r.statusCode;
+  };
+  it('is made once at start with the chosen password', async () => {
+    await expect(ensureDemo(db, 'short')).rejects.toThrow(/at least 10/);
+    expect(await ensureDemo(db, 'chosen-for-demo-1')).toBe(true);
+    expect(await ensureDemo(db, 'another-password-2')).toBe(false);
+    expect(await signIn('demo-owner', 'owner@demo.tablebloom.in', 'chosen-for-demo-1')).toBe(200);
+  }, 60_000);
+  it('has work on every screen, uses a new password, and replaces the last one without touching others', async () => {
+    expect((await press('owner')).status).toBe(404);
+    expect(await signIn('team', 'admin@bloom.test', DEMO_PASSWORD)).toBe(200);
+    const first = (await press('team')).body;
+    expect(first.password).not.toBe(DEMO_PASSWORD); expect(first.password).toMatch(/^demo-[a-z2-9]{8}$/);
+    for (const l of first.logins) expect(await signIn('demo-' + l.role, l.email, first.password)).toBe(200);
+    const demoOrg = (await call('demo-owner', '/v1/me', undefined, true)).body.organizations;
+    expect(demoOrg).toHaveLength(1);
+    const outlet = (await call('demo-owner', `/v1/organizations/${demoOrg[0].id}/outlets`, undefined, true)).body.outlets[0];
+    const at = async (p: string) => { const r = await call('demo-owner', `/v1/organizations/${demoOrg[0].id}/outlets/${outlet.id}${p}`, undefined, true); expect(r.status).toBe(200); return r.body; };
+    const now = await at('/live');
+    expect(now.checks.filter((c: any) => c.status === 'open')).toHaveLength(4);
+    expect(now.orders.filter((o: any) => o.status === 'pending')).toHaveLength(1);
+    expect((await at('/customers')).customers).toHaveLength(4);
+    expect((await at('/expenses')).expenses).toHaveLength(4);
+    const today = (await root.query(`SELECT count(*)::int AS n FROM invoices i JOIN outlets o ON o.id=i.outlet_id WHERE i.outlet_id=$1 AND business_date=(now() AT TIME ZONE o.timezone)::date`, [outlet.id])).rows[0].n;
+    expect(today).toBe(6);
+    expect((await call('x', `/v1/public/tables/${first.guestPath.split('/').pop()}`, undefined, true)).status).toBe(200);
+    expect((await call('demo-owner', base + '/live', undefined, true)).status).toBe(404);
+
+    const second = (await press('team')).body;
+    expect(second.password).not.toBe(first.password);
+    expect((await call('demo-owner', '/v1/me', undefined, true)).status).toBe(401);
+    expect(await signIn('demo-owner', first.logins[0].email, first.password)).toBe(401);
+    expect(await signIn('demo-owner', first.logins[0].email, second.password)).toBe(200);
+    expect((await call('x', `/v1/public/tables/${first.guestPath.split('/').pop()}`, undefined, true)).status).toBe(404);
+    expect((await root.query('SELECT count(*)::int AS n FROM organizations WHERE deleted_at IS NULL')).rows[0].n).toBe(3);
+    expect((await call('owner', '/live')).status).toBe(200);
+  }, 60_000);
+});
 
 describe('orders and billing', () => {
   it('prices on the server, bills with GST and frees the table', async () => {

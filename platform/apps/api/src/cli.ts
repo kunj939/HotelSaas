@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPool, migrate } from './db';
+import { ensureDemo } from './demo';
 import { hashPassword } from './security';
 import { seedDemo } from './seed';
 
@@ -14,6 +15,9 @@ try {
   if (command === 'migrate') {
     const applied = await migrate(db, path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations'));
     console.log(applied.length ? `Applied: ${applied.join(', ')}` : 'Database is up to date.');
+    // The demo must never stop the real service from starting.
+    const demo = process.env.DEMO_PASSWORD?.trim();
+    if (demo) await ensureDemo(db, demo).then((made) => console.log(made ? 'Demo restaurant created.' : 'Demo restaurant already exists.'), (e: Error) => console.error('Demo restaurant was not created:', e.message));
   } else if (command === 'create-admin') {
     // Read from the environment so the password does not land in shell history or the process list.
     const { ADMIN_EMAIL: email, ADMIN_NAME: name, ADMIN_PASSWORD: password } = process.env;

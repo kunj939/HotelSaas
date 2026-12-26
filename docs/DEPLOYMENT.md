@@ -44,6 +44,10 @@ Sign in at `/login` with it. It opens `/admin`, where you add restaurants.
 
 **4. Confirm the caller address.** Requests pass through Vercel and then Render. Check that two people on different networks get separate rate limits. If not, adjust `TRUST_PROXY_HOPS`; never trust more proxies than there are.
 
+## Demo restaurant
+
+Set `DEMO_PASSWORD` on Render (10 characters or more, never in Git) and deploy. The API makes Bloom Bistro with sample data if there is no demo yet. Sign in with `owner@`, `manager@`, `cashier@`, `captain@` or `chef@demo.tablebloom.in`. These are sign-in names, not mailboxes. To start again with fresh data and a new password, open `/admin`, Restaurants, Demo restaurant.
+
 ## Taking plan payments
 
 Deploy the API on Render first (it adds two tables), then the website. Until a method is set up, the payment page asks visitors to book a demo.
