@@ -2,9 +2,10 @@
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { can, ROLES, STATIONS } from '@tablebloom/shared';
-import { clock, type Invoice, type MenuItem, type Option, request, RequestError, rupees, toPaise, useLoad, whatsappBill } from '@/lib/client';
+import { clock, type Invoice, type MenuItem, type Option, request, RequestError, rupees, toPaise, useLoad } from '@/lib/client';
 import { Empty, Field, form, Modal, Page, Table, useAction, useApp } from './kit';
 import { FoodMark } from '../FoodMark';
+import { SendBill } from './SendBill';
 import { Receipt } from './slips';
 
 export const today = () => new Date().toLocaleDateString('en-CA');
@@ -115,7 +116,8 @@ export function BillsPage() {
       {data?.invoices.length === 0 && <Empty>No bills on this date.</Empty>}
       {!!data?.invoices.length && <Table head={['Bill', 'Time', 'For', 'Paid by', 'Total', '']}>{data.invoices.map((v) => <tr key={v.id} className={v.status === 'cancelled' ? 'text-muted' : ''}><td className="font-semibold">{v.number}</td><td>{clock(v.createdAt)}</td><td>{v.snapshot.table ? `Table ${v.snapshot.table}` : v.snapshot.channel}</td><td>{v.payments.map((p) => (p.mode === 'upi' ? 'UPI' : p.mode)).join(', ')}</td><td className="font-semibold">{v.status === 'cancelled' ? 'Cancelled' : rupees(v.total)}</td><td><button className="btn-sm-line" onClick={() => setOpen(v)}>View</button></td></tr>)}</Table>}
       {open && <Modal title={`Bill ${open.number}`} onClose={() => setOpen(null)}><div className="slip-preview"><Receipt v={open} /></div>{open.cancelReason && <p className="mt-3">Cancelled: {open.cancelReason}</p>}
-        <div className="mt-4 flex gap-2"><button className="btn-sm flex-1" onClick={() => print(<Receipt v={open} copy />)}>Reprint</button><a className="btn-sm-line" href={whatsappBill(open)} target="_blank" rel="noreferrer">WhatsApp</a>{can(role, 'manage') && open.status === 'issued' && <button disabled={busy} className="btn-sm-line" onClick={() => { const reason = prompt('Why is this bill being cancelled?')?.trim(); if (reason) void act(async () => { await request(`${base}/invoices/${open.id}/cancel`, { reason }); setOpen(null); await reload(); }); }}>Cancel bill</button>}</div></Modal>}
+        {open.status === 'issued' && <div className="mt-4"><SendBill v={open} /></div>}
+        <div className="mt-4 flex gap-2"><button className="btn-sm flex-1" onClick={() => print(<Receipt v={open} copy />)}>Reprint</button>{can(role, 'manage') && open.status === 'issued' && <button disabled={busy} className="btn-sm-line" onClick={() => { const reason = prompt('Why is this bill being cancelled?')?.trim(); if (reason) void act(async () => { await request(`${base}/invoices/${open.id}/cancel`, { reason }); setOpen(null); await reload(); }); }}>Cancel bill</button>}</div></Modal>}
     </Page>
   );
 }

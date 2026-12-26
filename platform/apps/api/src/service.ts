@@ -2,8 +2,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type BillTotals, billTotals, can, MAX_STAFF_DISCOUNT_PERCENT, normaliseMobile, PAY_MODES } from '@tablebloom/shared';
+import { canSendBills, sendBill } from './alert';
 import type { Config } from './config';
 import { type Db, tx } from './db';
+import { isDemo } from './demo';
 import { audit, businessDate, type Ctx, event, nextNumber, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
 import { ApiError, rateLimit } from './security';
 import { readMenu } from './setup';
@@ -266,6 +268,20 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
   on('GET', '/invoices', 'bill', null, async (c) => {
     const q = parse(z.object({ date: z.iso.date().optional() }), c.query);
     return { invoices: (await c.t.query(`SELECT ${INVOICE} FROM invoices WHERE outlet_id=$1 AND business_date=$2 ORDER BY created_at DESC LIMIT 500`, [c.outlet.id, q.date ?? (await businessDate(c))])).rows };
+  });
+  on('GET', '/bill-sending', 'bill', null, async (c) => ({ on: canSendBills(cfg) && !(await isDemo(c.t, c.org)) }));
+  on('POST', '/invoices/:id/send', 'bill', z.object({ phone: mobile.refine((v) => v !== '', 'Enter a 10-digit mobile number') }), async (c) => {
+    if (!canSendBills(cfg) || (await isDemo(c.t, c.org))) throw new ApiError(503, 'One-click sending is not set up. Use Send on WhatsApp.');
+    const i = (await c.t.query(`SELECT number,status,snapshot,total_paise,cgst_paise+sgst_paise AS gst FROM invoices WHERE id=$1 AND outlet_id=$2`, [c.params.id, c.outlet.id])).rows[0];
+    if (!i) throw new ApiError(404, 'Not found');
+    if (i.status === 'cancelled') throw new ApiError(409, 'This bill is cancelled.');
+    await rateLimit(db, cfg, 'bill-send', c.params.id!, 5, 60);
+    await rateLimit(db, cfg, 'bill-send-outlet', c.outlet.id, 500, 24 * 60);
+    try { await sendBill(cfg, c.body.phone, { restaurant: i.snapshot.restaurant.name, number: i.number, total: i.total_paise, gst: i.gst, lines: i.snapshot.lines }); } catch (e) {
+      app.log.error({ reason: (e as Error).message }, 'bill was not sent');
+      throw new ApiError(502, 'WhatsApp did not accept the bill. Use Send on WhatsApp instead.');
+    }
+    await audit(c, 'invoice.send', { number: i.number }); return { ok: true };
   });
   on('POST', '/invoices/:id/cancel', 'manage', z.object({ reason: text('a reason', 200) }), async (c) => {
     const i = (await c.t.query(`UPDATE invoices SET status='cancelled',cancel_reason=$3 WHERE id=$1 AND outlet_id=$2 AND status='issued' RETURNING number,total_paise,snapshot`, [c.params.id, c.outlet.id, c.body.reason])).rows[0];

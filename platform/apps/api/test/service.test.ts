@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { billTotals } from '@tablebloom/shared';
+import { billValues } from '../src/alert';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createPool, type Db, migrate, scoped } from '../src/db';
@@ -116,6 +117,36 @@ describe('orders and billing', () => {
     expect(invoice.snapshot.lines).toContainEqual({ name: 'Garlic Naan', variant: '', addons: [], unitPaise: 6000, quantity: 3 });
     expect(await checkAt(0)).toBeUndefined();
     expect((await ok('owner', '/customers')).customers[0]).toMatchObject({ name: 'Neha', phone: '9876543210', visits: 1, spent: 36800 });
+  });
+  it('sends a bill to the guest in one click, only when it is set up', async () => {
+    await ok('captain', '/orders', order(15, [['Garlic Naan', 2]]));
+    const total = billTotals(12000, 0, 500).total;
+    const { invoice } = await ok('cashier', `/checks/${(await checkAt(15)).id}/settle`, pay(total));
+    expect(await ok('cashier', '/bill-sending')).toEqual({ on: false });
+    expect((await call('cashier', `/invoices/${invoice.id}/send`, { phone: '9000000001' })).status).toBe(503);
+
+    const plain = app, sent: any[] = []; let status = 200;
+    app = buildApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: 'unused', APP_SECRET: 'x'.repeat(32), WEB_ORIGINS: ORIGIN, WHATSAPP_TOKEN: 't', WHATSAPP_PHONE_ID: '12', WHATSAPP_BILL_TEMPLATE: 'guest_bill' }), db);
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => { sent.push(JSON.parse(init.body as string)); return new Response('{}', { status }); });
+    try {
+      expect(await ok('cashier', '/bill-sending')).toEqual({ on: true });
+      const send = (who: string, phone: string) => call(who, `/invoices/${invoice.id}/send`, { phone });
+      expect((await send('cashier', '+91 90000 00001')).status).toBe(200);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({ to: '919000000001', template: { name: 'guest_bill' } });
+      expect(sent[0].template.components[0].parameters.map((p: any) => p.text)).toEqual(['Bloom Bistro', invoice.number, '2 x Garlic Naan ₹120', '₹126 including GST ₹6']);
+      expect((await send('cashier', '')).status).toBe(400);
+      expect((await send('chef', '9000000001')).status).toBe(403);
+      expect((await send('rival', '9000000001')).status).toBe(404);
+      expect(sent).toHaveLength(1);
+      status = 400; expect((await send('cashier', '9000000001')).status).toBe(502);
+      // The shared demo login must not send real messages.
+      await db.query("INSERT INTO platform_settings(key,value) VALUES('demo_organization',$1) ON CONFLICT (key) DO UPDATE SET value=excluded.value", [org]);
+      expect(await ok('cashier', '/bill-sending')).toEqual({ on: false });
+      expect((await send('cashier', '9000000001')).status).toBe(503);
+    } finally { vi.unstubAllGlobals(); await app.close(); app = plain; await db.query("DELETE FROM platform_settings WHERE key='demo_organization'"); }
+    const long = billValues({ restaurant: 'A', number: '1', total: 100, gst: 0, lines: Array.from({ length: 60 }, () => ({ name: 'Paneer Lababdar', variant: 'Full', quantity: 1, unitPaise: 28000 })) });
+    expect(long[2]!.length).toBeLessThan(620); expect(long[2]).toMatch(/ and \d+ more$/);
   });
   it('makes one order and one bill when requests repeat at the same moment', async () => {
     const o = order(1, [['Dal Makhani', 1]]);

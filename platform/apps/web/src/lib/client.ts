@@ -36,11 +36,11 @@ export const toPaise = (v: string) => (/^\d+(\.\d{1,2})?$/.test(v.trim()) ? Math
 export const newOperation = () => crypto.randomUUID();
 export const describe = (i: { name: string; variant: string; addons: string[] }) => i.name + (i.variant ? ` (${i.variant})` : '') + (i.addons.length ? ` + ${i.addons.join(', ')}` : '');
 /** Opens WhatsApp with the bill written out. The cashier presses send, so no WhatsApp business account is needed. */
-export function whatsappBill(v: Invoice): string {
+export function whatsappBill(v: Invoice, phone: string): string {
   const s = v.snapshot;
   const text = [`*${s.restaurant.name}*`, `Bill ${v.number}, ${new Date(v.createdAt).toLocaleDateString('en-IN')}`, '', ...s.lines.map((l) => `${l.quantity} x ${describe(l)}: ${rupees(l.quantity * l.unitPaise)}`), '',
     ...(v.discount ? [`Discount: ${rupees(v.discount)}`] : []), ...(v.cgst ? [`GST: ${rupees(v.cgst + v.sgst)}`] : []), `*Total: ${rupees(v.total)}*`, ...(s.loyalty ? [`Points balance: ${s.loyalty.balance}`] : [])].join('\n');
-  return `https://wa.me/${s.guest.phone ? `91${s.guest.phone}` : ''}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${phone ? `91${phone}` : ''}?text=${encodeURIComponent(text)}`;
 }
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 

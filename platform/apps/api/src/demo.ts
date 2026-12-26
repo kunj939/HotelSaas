@@ -13,6 +13,9 @@ const SETTING = 'demo_organization';
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const newDemoPassword = () => 'demo-' + [...randomBytes(8)].map((b) => LETTERS[b % LETTERS.length]).join('');
 
+/** The demo's password is shared with visitors, so it must not send messages to real people at TableBloom's cost. */
+export const isDemo = async (t: Tx, org: string) => !!(await t.query('SELECT 1 FROM platform_settings WHERE key=$1 AND value=$2', [SETTING, org])).rowCount;
+
 type Dish = [name: string, quantity: number, status: 'new' | 'preparing' | 'ready' | 'served'];
 const LIVE: { table: string; source: 'staff' | 'qr'; pending?: boolean; minutes: number; note?: string; dishes: Dish[] }[] = [
   { table: '2', source: 'staff', minutes: 38, dishes: [['Paneer Malai Tikka', 1, 'served'], ['Sweet Lassi', 2, 'served']] },

@@ -25,6 +25,8 @@ const schema = z.object({
   /** Private: the number that receives alerts. Ten digits are taken as an Indian number. */
   DEMO_ALERT_TO: z.string().default('').transform((v) => v.replace(/\D+/g, '')).transform((d) => (d.length === 10 ? `91${d}` : d)),
   WHATSAPP_TEMPLATE: z.string().trim().default('').transform((v) => v || 'demo_request'),
+  /** Lets restaurants send a bill to a guest in one click. Off while empty: Meta may charge TableBloom for each message. */
+  WHATSAPP_BILL_TEMPLATE: z.string().trim().default(''),
   WHATSAPP_TEMPLATE_LANGUAGE: z.string().trim().default('').transform((v) => v || 'en'),
 });
 export type Config = z.output<typeof schema>;

@@ -86,6 +86,23 @@ Optional. Each demo request can also be sent to one private WhatsApp number thro
 
 Meta may charge for template messages. Check its current price list. To turn alerts off, clear `DEMO_ALERT_TO`.
 
+## Sending bills to guests in one click
+
+Optional. It uses the same `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID` as the demo alert. Every restaurant's bills go out from TableBloom's number, and Meta may charge TableBloom for each one, so agree who pays before turning it on. A test sending number reaches only numbers registered with it; guests need a real business number.
+
+1. In WhatsApp Manager create a **Utility** template named `guest_bill`, language English (`en`), and wait for approval:
+
+   ```
+   Thank you for visiting {{1}}.
+   Bill {{2}}
+   {{3}}
+   Total: {{4}}
+   This bill was sent by the restaurant.
+   ```
+2. On Render set `WHATSAPP_BILL_TEMPLATE` to `guest_bill` and deploy. Clear it to turn this off.
+
+A bill can be sent 5 times an hour, and an outlet can send 500 a day. The shared demo restaurant never sends in one click. "Sent" means WhatsApp accepted the message, not that the guest has received it.
+
 ## Before pointing tablebloom.in at Vercel
 
 The new site replaces the PHP app; the two do not run together. Test on the free Vercel address first.

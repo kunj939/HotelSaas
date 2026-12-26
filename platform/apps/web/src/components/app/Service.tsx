@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { billTotals, can, normaliseMobile, PAY_MODES, type PayMode } from '@tablebloom/shared';
-import { type Check, clock, describe, type Invoice, type LiveOrder, type LiveTable, type MenuItem, newOperation, type OrderItem, request, RequestError, rupees, toPaise, whatsappBill } from '@/lib/client';
+import { type Check, clock, describe, type Invoice, type LiveOrder, type LiveTable, type MenuItem, newOperation, type OrderItem, request, RequestError, rupees, toPaise } from '@/lib/client';
 import { FoodMark } from '../FoodMark';
 import { Empty, Field, Modal, Page, useAction, useApp } from './kit';
+import { SendBill } from './SendBill';
 import { KotSlip, Receipt } from './slips';
 
 type Seat = { tableId?: string; checkId?: string; channel: Check['channel']; title: string };
@@ -130,8 +131,8 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   });
 
   if (done) {
-    return <Page title={`Bill ${done.number}`} action={<div className="flex gap-2"><button className="btn-sm" onClick={() => print(<Receipt v={done} />)}>Print bill</button><a className="btn-sm-line" href={whatsappBill(done)} target="_blank" rel="noreferrer">Send on WhatsApp</a><button className="btn-sm-line" onClick={back}>Back to tables</button></div>}>
-      <p className="mb-5 text-lg font-semibold text-ok">Payment of {rupees(done.total)} recorded.</p><div className="slip-preview"><Receipt v={done} /></div></Page>;
+    return <Page title={`Bill ${done.number}`} action={<div className="flex gap-2"><button className="btn-sm" onClick={() => print(<Receipt v={done} />)}>Print bill</button><button className="btn-sm-line" onClick={back}>Back to tables</button></div>}>
+      <p className="mb-5 text-lg font-semibold text-ok">Payment of {rupees(done.total)} recorded.</p><div className="mb-6"><SendBill v={done} /></div><div className="slip-preview"><Receipt v={done} /></div></Page>;
   }
   return (
     <div className="grid lg:h-[calc(100dvh-var(--bar))] lg:grid-cols-[170px_minmax(0,1fr)_370px]">

@@ -297,6 +297,7 @@ try {
     await cashier.getByText('Payment of ₹662 recorded.').waitFor();
     const wa = new URL(await cashier.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href'));
     assert.equal(wa.pathname, '/919876500000'); assert.match(wa.searchParams.get('text'), /2 x Garlic Naan: ₹120[^]*Total: ₹662[^]*Points balance: 31/);
+    await shot(cashier, 'app-bill-done');
     await cashier.getByRole('button', { name: 'Print bill' }).click();
     await cashier.emulateMedia({ media: 'print' });
     assert.equal(await cashier.locator('#screen').isVisible(), false, 'only the bill may print');
@@ -383,6 +384,16 @@ try {
     await enter(owner, 'owner@e2e.test', 'starting-pass-1'); await owner.getByText('Incorrect email or password.').waitFor();
     await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Tables' }).waitFor();
   }, 800, /status of 401/)));
+  // Meta is not reachable here, so its two answers are filled in; the API side is covered by the API tests.
+  await check('a bill goes to the guest in one click, or through WhatsApp', () => page(360, async (p) => {
+    let sent; await p.route('**/bill-sending', (r) => r.fulfill({ json: { on: true } })); await p.route('**/invoices/*/send', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); });
+    await signIn(p, 'cashier'); await view(p, 'Bills'); const y = new Date(Date.now() - 86_400_000); await p.getByLabel('Date').fill(`${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`);
+    await p.getByRole('row').filter({ hasText: 'SAMPLE/' }).first().getByRole('button', { name: 'View' }).click(); const d = p.getByRole('dialog');
+    assert.ok(await d.getByRole('button', { name: 'Send bill' }).isDisabled(), 'needs a number first');
+    await d.getByLabel('Send bill to mobile').fill('90000 00001'); assert.match(await d.getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/919000000001\?text=/);
+    await d.getByRole('button', { name: 'Send bill' }).click(); await d.getByText('Bill sent to 9000000001 on WhatsApp.').waitFor(); assert.deepEqual(sent, { phone: '9000000001' });
+    assert.equal(await d.evaluate((e) => e.scrollWidth - e.clientWidth), 0, 'bill dialog at 360'); await shot(p, 'send-bill-360');
+  }, 1400));
   await check('team makes a demo restaurant and its owner sees a busy day', () => page(1280, (team) => page(1280, async (owner) => {
     const enter = async (p, email, password) => { await p.goto(`${WEB}/login`); await p.getByLabel('Email').fill(email); await p.getByLabel('Password').fill(password); await p.getByRole('button', { name: 'Sign in' }).click(); };
     await enter(team, 'admin@bloom.test', 'bloom-demo-1234'); await team.waitForURL('**/admin'); await team.getByRole('button', { name: 'Demo restaurant' }).click();
