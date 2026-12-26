@@ -1,10 +1,17 @@
-# Local server secrets. Never commit real database passwords or install keys.
+# Secrets. Never commit real passwords or keys.
 public/api/config.local.php
 .env
+.env.*
+!.env.example
 
 # Build and upload artefacts
 *.zip
 node_modules/
+.next/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
 __pycache__/
 *.pyc
 

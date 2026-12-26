@@ -1,0 +1,82 @@
+# Progress
+
+Read this first when resuming. Last updated 2026-12-26.
+
+## State
+
+**Phases 1 to 3 and parts of 4 and 5 are built and tested on a local machine. Nothing is committed, pushed or deployed.** The PHP app was removed from this working folder on 2026-12-26 at the owner's request. It is still live on Hostinger and in Git at commit `24c0b48`. The owner has decided to retire it and confirmed that no real restaurant uses it, so no data or QR codes are carried over.
+
+**Do not push this folder to `main` while Hostinger deploys from it: the push could take the live site down.** Use a separate branch until the cutover in `DEPLOYMENT.md`.
+
+| Part | State |
+|---|---|
+| Website, pricing, help, sandbox, demo booking | Done |
+| Sign-in, eight roles, tenant isolation | Done |
+| Menu with sizes, add-ons, sold-out and CSV import | Done |
+| Tables, floors, printable QR cards | Done |
+| Guest menu: order, track, call staff, feedback | Done |
+| Staff orders, move and merge, takeaway, delivery | Done |
+| Kitchen screen by station | Done |
+| Bills: GST split, discount, split payment, cancel, reprint | Done |
+| 58 mm and 80 mm slips through the browser | Done; **not tried on a real printer** |
+| Stock, recipes, expenses, customers, reports with CSV | Done |
+| Offline takeaway billing, sent once when the connection returns | Done; tested in Chrome only |
+| Suppliers, supplier bills and balances | Done |
+| Loyalty points, WhatsApp bill sharing, restaurant website | Done |
+| Several outlets, profit by dish, forecast, insights | Done |
+| Team screen `/admin`: add restaurants, reset owner passwords, demo requests | Done |
+| Password change for everyone; managers can reset staff | Done |
+| `render.yaml`, `Dockerfile`, `docker-compose.yml` | Written, **not run** |
+
+## Last test run
+
+| Check | Result |
+|---|---|
+| API tests on real PostgreSQL | 51 of 51 pass |
+| Website logic | 6 of 6 pass |
+| Browser checks in Chrome | 16 of 16 pass |
+| Type check and builds | Pass |
+
+Not measured: page speed, load, screen-reader use, Safari and Firefox.
+
+## Database migrations
+
+`0001_foundation.sql`, `0002_operations.sql` and `0003_growth.sql`, each with a script in `rollback/`. Roll back in reverse order. 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
+
+## Not built
+
+Shown as "Coming later" on the pricing page:
+
+- **Delivery integrations:** need partner approval from Swiggy and Zomato.
+- **Priority support:** needs people and promised hours, not code.
+
+Also missing: restaurants signing up by themselves, "forgot password" by email, plan limits and online renewal, dish photos, table sessions or PIN, cash shifts.
+
+## Decisions waiting for the owner
+
+1. Support email and phone for the website.
+2. Legal review of the draft privacy policy and terms; accountant's review of GST, the bill format, points as a discount, and offline numbers (a bill printed offline shows a temporary number and gets its final one later).
+3. Approval to push the code and deploy a demo to Render and Vercel.
+
+## Known limits
+
+- Without internet, only new takeaway bills work, on a device that was already signed in. Table orders, open table bills, points and kitchen screens wait for the connection.
+- Unsent offline bills exist only in that browser. Clearing its data deletes them.
+- WhatsApp opens with the bill written out and the cashier presses send. Nothing is sent automatically.
+- Insights use fixed rules, not AI, so they are named "Business insights".
+- The forecast is an average of past weekdays. Its accuracy has not been measured.
+- Every plan can use every feature: plan limits are not enforced yet.
+- UPI and card payments are recorded, not collected.
+- One GST rate per outlet and one recipe per dish.
+- A table's QR code works until it is replaced, so a guest who has left could still send an order. Staff must accept each one.
+- The live domain must not move until the checklist in `DEPLOYMENT.md` is complete.
+
+## Next
+
+Deploy to a test address, then plan limits and renewals.
+
+## Working on this machine
+
+Git, Docker, PHP and PostgreSQL are not installed. Tests download their own PostgreSQL through `embedded-postgres`. The repository is inside OneDrive, so install and test in a copy outside it.
+
+`npm run local` creates the sample restaurant. Sign in as `admin@bloom.test` for the team screen, or as `owner@bloom.test`, `manager@`, `cashier@`, `captain@` or `chef@bloom.test` with `bloom-demo-1234`. It includes four weeks of made-up past bills, numbered `SAMPLE/…`. The command that creates it refuses to run in production.

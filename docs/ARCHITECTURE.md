@@ -1,0 +1,53 @@
+# Architecture
+
+## Decision
+
+On 2026-12-26 the owner chose Vercel and Render and allowed any technology. The new platform is TypeScript throughout, in `platform/`. The PHP app is being retired; nothing here depends on it.
+
+```
+Browser ── Vercel (Next.js)
+             ├─ /, /pricing, /products/*      static pages
+             └─ /v1/*                         → Render API → PostgreSQL
+```
+
+| Choice | Reason |
+|---|---|
+| Next.js, static marketing pages | Pages load even when the API is asleep or down |
+| Fastify, one service | Small, typed and cheap to run; a modular monolith needs no more |
+| Plain SQL with `pg` | Row-level security, locks and constraints stay visible |
+| Shared package | Prices and form rules are defined once for website and API |
+| `/v1` through Vercel | The sign-in cookie is first-party |
+
+NestJS was considered. Its structure costs more than it returns at this size.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `platform/packages/shared` | Plans, features, form validation |
+| `platform/apps/api` | API, migrations, command-line tasks |
+| `platform/apps/web` | Website, sandbox, restaurant app (`/app`), team screen (`/admin`) and guest menu (`/t/<code>`) |
+| `platform/e2e` | Full-stack browser check |
+
+In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `admin.ts` is for TableBloom's own team. `http.ts` checks membership and permission for all of them.
+
+## Rules
+
+1. Money is integer paise.
+2. The server decides prices, tax and discounts.
+3. Every tenant query runs inside `scoped()`, which turns on row-level security for that transaction.
+4. Another tenant's record returns 404, not 403.
+5. API instances keep no state. Sessions and rate limits are in PostgreSQL.
+6. A feature is marked `live: true` in `packages/shared/src/plans.ts` or `apps/web/src/lib/site.ts` only after it ships.
+
+## Live screens
+
+Screens ask `GET /live?since=<version>` every two seconds. If anything changed they receive the complete current state, so a screen that was offline cannot miss a ticket. Server-Sent Events could reduce requests later.
+
+## Offline billing
+
+`public/sw.js` stores the app's files so `/app` opens without internet; it never stores API answers. The menu and settings are kept in the browser. An offline bill is saved in local storage with an operation ID, printed with a temporary number, and sent to `POST /offline-bills`, which stores it once and gives the final number. The server accepts the price the guest paid and records an audit entry if it differs from the menu.
+
+## Still planned
+
+- **Files:** S3-compatible storage behind a small interface.

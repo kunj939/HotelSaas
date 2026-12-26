@@ -1,0 +1,33 @@
+# Render Blueprint. In Render choose New > Blueprint and set the path to platform/render.yaml.
+# These are demo settings. Before real restaurants use it, change both plans (see docs/DEPLOYMENT.md).
+databases:
+  - name: tablebloom-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: tablebloom-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: platform
+    buildCommand: npm ci --include=dev && npm run build:api
+    # Migrations are locked and repeatable, so running them on every start is safe.
+    startCommand: node apps/api/dist/cli.js migrate && node apps/api/dist/server.js
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase: { name: tablebloom-db, property: connectionString }
+      - key: APP_SECRET
+        generateValue: true
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: WEB_ORIGINS
+        sync: false

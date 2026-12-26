@@ -1,0 +1,24 @@
+# Local development only. Run the website separately with: npm run dev:web
+services:
+  db:
+    image: postgres:17
+    environment: { POSTGRES_PASSWORD: local-only }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tablebloom"]
+      interval: 3s
+      retries: 20
+  api:
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://tablebloom:tablebloom@db:5432/tablebloom
+      APP_SECRET: local-development-only-not-a-secret
+      WEB_ORIGINS: http://localhost:3000
+    ports: ["127.0.0.1:4000:4000"]
+volumes:
+  db:
