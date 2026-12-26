@@ -16,7 +16,7 @@ export default function Pricing() {
     <>
       <section className="wrap pt-12 pb-18 md:pt-18 md:pb-24">
         <h1 className="h1">One price per outlet.</h1>
-        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Paying for a year costs twelve times the monthly price.</p>
+        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Pay by the month, or pay less by paying for a year at once.</p>
         <h2 className="sr-only">Plans</h2>
         <PlanCards />
       </section>

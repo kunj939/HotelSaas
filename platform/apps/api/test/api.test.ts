@@ -6,7 +6,7 @@ import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MIN_MONTHLY_PAISE, PLANS, planFeatures } from '@tablebloom/shared';
+import { annualSaving, MIN_ANNUAL_PAISE, MIN_MONTHLY_PAISE, PLANS, planFeatures } from '@tablebloom/shared';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createPool, type Db, migrate, scoped } from '../src/db';
@@ -38,7 +38,7 @@ beforeAll(async () => {
   await boot.end();
   root = new pg.Pool({ connectionString: `postgres://postgres:postgres@127.0.0.1:${port}/tb`, max: 2 });
   db = createPool(`postgres://tb:tb@127.0.0.1:${port}/tb`);
-  expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql']);
+  expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql']);
 
   const org = async (name: string) => (await root.query('INSERT INTO organizations(name) VALUES($1) RETURNING id', [name])).rows[0].id as string;
   const outlet = async (o: string, slug: string) => (await root.query('INSERT INTO outlets(organization_id,slug,name) VALUES($1,$2,$2) RETURNING id', [o, slug])).rows[0].id as string;
@@ -78,9 +78,10 @@ describe('plans', () => {
   it('never sells below the minimum, monthly or annually', () => {
     for (const p of PLANS) {
       expect(p.monthlyPaise).toBeGreaterThanOrEqual(MIN_MONTHLY_PAISE);
-      expect(p.annualPaise / 12).toBeGreaterThanOrEqual(MIN_MONTHLY_PAISE);
+      expect(p.annualPaise).toBeGreaterThanOrEqual(MIN_ANNUAL_PAISE);
     }
-    expect(PLANS.map((p) => p.annualPaise)).toEqual([1_198_800, 1_798_800, 2_998_800]);
+    expect(PLANS.map((p) => p.annualPaise)).toEqual([999_900, 1_499_900, 1_999_900]);
+    expect(PLANS.map(annualSaving)).toEqual([198_900, 298_900, 998_900]);
   });
   it('seeds each plan with the features it inherits', async () => {
     const { rows } = await root.query(`SELECT feature FROM plan_features WHERE plan_code='premium'`);
@@ -89,6 +90,7 @@ describe('plans', () => {
   });
   it('is enforced by the database too', async () => {
     await expect(root.query(`UPDATE plans SET monthly_paise=59900 WHERE code='basic'`)).rejects.toThrow(/check constraint/);
+    await expect(root.query(`UPDATE plans SET annual_paise=999800 WHERE code='basic'`)).rejects.toThrow(/check constraint/);
   });
 });
 
@@ -173,7 +175,7 @@ describe('plan payments by UPI', () => {
   });
   it('takes the amount from the price list and counts a reference once', async () => {
     expect((await post('/v1/plan-payments', buy)).statusCode).toBe(201);
-    expect((await root.query('SELECT amount_paise,reference,status FROM plan_payments')).rows).toEqual([{ amount_paise: 1_798_800, reference: '412345678901', status: 'pending' }]);
+    expect((await root.query('SELECT amount_paise,reference,status FROM plan_payments')).rows).toEqual([{ amount_paise: 1_499_900, reference: '412345678901', status: 'pending' }]);
     expect((await post('/v1/plan-payments', buy)).statusCode).toBe(409);
     expect((await admin(`/v1/admin/payments/${await waiting()}/reject`, {})).statusCode).toBe(200);
     expect((await post('/v1/plan-payments', buy)).statusCode).toBe(201);
@@ -195,7 +197,7 @@ describe('plan payments by UPI', () => {
     const added = await admin('/v1/admin/restaurants', { ...newcomer, paymentId: id });
     expect(added.statusCode).toBe(200);
     const { rows } = await root.query(`SELECT plan_code,status,agreed_monthly_paise,current_period_end=(current_date+interval '12 months')::date AS year FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
-    expect(rows).toEqual([{ plan_code: 'growth', status: 'active', agreed_monthly_paise: 149_900, year: true }]);
+    expect(rows).toEqual([{ plan_code: 'growth', status: 'active', agreed_monthly_paise: 124_992, year: true }]);
     // The second try fails as a whole: no restaurant is left behind.
     expect((await admin('/v1/admin/restaurants', { ...newcomer, slug: 'paid-again', ownerEmail: 'again@paid.test', paymentId: id })).statusCode).toBe(409);
     expect((await root.query(`SELECT 1 FROM users WHERE email='again@paid.test'`)).rowCount).toBe(0);
@@ -346,7 +348,7 @@ describe('tenant isolation', () => {
 describe('migrations', () => {
   it('can run again, and can be rolled back and reapplied', async () => {
     expect(await migrate(db, MIGRATIONS)).toEqual([]);
-    for (const f of ['0005_online_orders.sql', '0004_plan_payments.sql', '0003_growth.sql', '0002_operations.sql', '0001_foundation.sql']) await db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
-    expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql']);
+    for (const f of ['0006_yearly_prices.sql', '0005_online_orders.sql', '0004_plan_payments.sql', '0003_growth.sql', '0002_operations.sql', '0001_foundation.sql']) await db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
+    expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql']);
   });
 });

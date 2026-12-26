@@ -55,7 +55,7 @@ export const SOLUTIONS: Solution[] = [
 ];
 
 export const FAQS: [string, string][] = [
-  ['What does TableBloom cost?', 'Plans start at ₹999 per month for each outlet. Growth is ₹1,499 and Premium is ₹2,499. Annual billing is twelve times the monthly price.'],
+  ['What does TableBloom cost?', 'Plans start at ₹999 per month for each outlet. Growth is ₹1,499 and Premium is ₹2,499. For a year paid at once, they cost ₹9,999, ₹14,999 and ₹19,999.'],
   ['What costs extra?', 'Printers and other hardware, WhatsApp or SMS charges, payment gateway fees and paid third-party services are separate. We confirm any extra cost before you buy.'],
   ['Which printers can I use?', 'Bills and kitchen tickets print from the browser on 58 mm or 80 mm thermal paper, using a printer already installed on your computer. The browser may ask you to confirm each print.'],
   ['Do I need the internet?', 'Mostly, yes. QR orders, table orders and kitchen screens need a connection. If it drops, a cashier who is already signed in can still make and print takeaway bills on that device, and they are sent when the connection returns.'],

@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { FEATURES, formatPaise, getPlan, type PlanCode, planFeatures, PLANS } from '@tablebloom/shared';
+import { annualSaving, FEATURES, formatPaise, getPlan, type PlanCode, planFeatures, PLANS } from '@tablebloom/shared';
 import { FAQS, PRODUCTS, SOLUTIONS, SUPPORT_EMAIL } from '@/lib/site';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
@@ -26,7 +26,8 @@ export function PlanCards() {
             <h3 id={`plan-${p.code}`} className="text-2xl font-extrabold">{p.name}</h3>
             <p className="mt-2 min-h-12 text-muted">{FOR[p.code]}</p>
             <p className="mt-6 flex items-baseline gap-2"><span className="font-display text-[3.25rem] leading-none font-extrabold tracking-[-0.045em]">{formatPaise(p.monthlyPaise)}</span><span className="text-muted">/ month</span></p>
-            <p className="mt-3 text-[15px] text-muted">Per outlet. {formatPaise(p.annualPaise)} when billed for a year.</p>
+            <p className="mt-4 text-[17px]">or <b>{formatPaise(p.annualPaise)}</b> for a year <span className="ml-1 inline-block rounded-md bg-[#e6f4ee] px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-[#0f6644]">Save {formatPaise(annualSaving(p))}</span></p>
+            <p className="mt-2 text-[15px] text-muted">Per outlet. A year is paid at once.</p>
             <Link href={`/buy?plan=${p.code}`} className={`mt-7 ${main ? 'btn' : 'btn-line'}`}>Buy {p.name}</Link>
             <p className="mt-8 font-semibold">{p.includes ? `Everything in ${getPlan(p.includes).name}, and` : p.summary}</p>
             <ul className="mt-4 space-y-3">

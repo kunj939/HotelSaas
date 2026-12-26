@@ -203,7 +203,7 @@ try {
       await team.getByLabel('UPI ID').fill('sample@okaxis'); await team.getByRole('button', { name: 'Save UPI details' }).click(); await team.getByText('Saved.').waitFor();
       await buyer.reload(); await buyer.getByRole('img', { name: 'UPI QR code to pay ₹1,499' }).locator('svg').waitFor();
       await buyer.getByRole('radio', { name: '1 year' }).check();
-      assert.match(await buyer.getByRole('link', { name: 'Open UPI app' }).getAttribute('href'), /^upi:\/\/pay\?pa=sample%40okaxis&pn=TableBloom&am=17988\.00&cu=INR/);
+      assert.match(await buyer.getByRole('link', { name: 'Open UPI app' }).getAttribute('href'), /^upi:\/\/pay\?pa=sample%40okaxis&pn=TableBloom&am=14999\.00&cu=INR/);
       await fits(buyer, 'payment page at 360'); await shot(buyer, 'buy-360', { fullPage: true });
       await buyer.getByRole('button', { name: 'Send payment details' }).click(); await buyer.getByText('Enter the UPI reference number from your payment receipt').waitFor();
       await buyer.getByLabel('UPI reference number').fill('4123 4567 8901'); await buyer.getByLabel('Restaurant name').fill('Paid Cafe'); await buyer.getByLabel('Your name').fill('Ravi'); await buyer.getByLabel('Mobile number').fill('9876500001'); await buyer.getByLabel('Email').fill('owner@paid.test'); await buyer.getByLabel('City').fill('Pune');

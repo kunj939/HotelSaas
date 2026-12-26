@@ -55,7 +55,7 @@ export async function createRestaurant(db: Db, actorId: string, input: z.input<t
     await t.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) SELECT $1,$2,code,'trial',monthly_paise,current_date+14 FROM plans WHERE code=$3`, [orgId, outlet.id, b.plan]);
     if (b.paymentId) {
       const p = await usePayment(t, b.paymentId, orgId, actorId);
-      await t.query(`UPDATE subscriptions SET plan_code=$2,status='active',agreed_monthly_paise=$3,current_period_end=(current_date+make_interval(months=>$4::int))::date WHERE outlet_id=$1`, [outlet.id, p.plan, p.amountPaise / p.months, p.months]);
+      await t.query(`UPDATE subscriptions SET plan_code=$2,status='active',agreed_monthly_paise=$3,current_period_end=(current_date+make_interval(months=>$4::int))::date WHERE outlet_id=$1`, [outlet.id, p.plan, Math.round(p.amountPaise / p.months), p.months]);
     }
     const c: Scope = { t, org: orgId, outlet, userId: user.id };
     for (let i = 1; i <= b.tables; i++) await addTable(c, String(i), 'Main floor', 4);

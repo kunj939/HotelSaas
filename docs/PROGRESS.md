@@ -55,7 +55,7 @@ Live since 2026-12-26. It changed the public website, the shared fonts and colou
 
 ## Database migrations
 
-`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql`, `0004_plan_payments.sql` and `0005_online_orders.sql`, each with a script in `rollback/`. Roll back in reverse order. 0005 turns off online order links; 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
+`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql`, `0004_plan_payments.sql`, `0005_online_orders.sql` and `0006_yearly_prices.sql`, each with a script in `rollback/`. Roll back in reverse order. 0006 sets a year back to twelve months; 0005 turns off online order links; 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
 
 ## Not built
 

@@ -3,8 +3,9 @@
 export const PLAN_CODES = ['basic', 'growth', 'premium'] as const;
 export type PlanCode = (typeof PLAN_CODES)[number];
 
-/** Basic may never be sold below this effective monthly price, including annual billing. */
+/** No plan may be sold below these. The owner set the yearly prices on 2026-12-26; before that a year cost twelve months. */
 export const MIN_MONTHLY_PAISE = 99_900;
+export const MIN_ANNUAL_PAISE = 999_900;
 
 /** `live: false` means the feature is planned. The website must label it that way. */
 export const FEATURES = {
@@ -45,26 +46,27 @@ export interface Plan {
   features: FeatureKey[];
 }
 
-const plan = (p: Omit<Plan, 'annualPaise'>): Plan => ({ ...p, annualPaise: p.monthlyPaise * 12 });
+/** What paying for a year saves against twelve single months. */
+export const annualSaving = (p: Plan): number => p.monthlyPaise * 12 - p.annualPaise;
 
 export const PLANS: readonly Plan[] = [
-  plan({
+  {
     code: 'basic', name: 'Basic', summary: 'Billing, tables and kitchen for one outlet.',
-    monthlyPaise: 99_900, includes: null,
+    monthlyPaise: 99_900, annualPaise: 999_900, includes: null,
     features: ['unlimited_orders', 'pos_billing', 'qr_ordering', 'table_management', 'kitchen_display', 'thermal_printing',
       'offline_pos', 'basic_staff', 'basic_inventory', 'sales_reports', 'customer_database'],
-  }),
-  plan({
+  },
+  {
     code: 'growth', name: 'Growth', summary: 'Control food cost and bring guests back.',
-    monthlyPaise: 149_900, includes: 'basic',
+    monthlyPaise: 149_900, annualPaise: 1_499_900, includes: 'basic',
     features: ['captain_ordering', 'advanced_inventory', 'supplier_management', 'expense_management', 'crm_loyalty',
       'restaurant_website', 'whatsapp', 'delivery_integrations'],
-  }),
-  plan({
+  },
+  {
     code: 'premium', name: 'Premium', summary: 'Run several outlets from one account.',
-    monthlyPaise: 249_900, includes: 'growth',
+    monthlyPaise: 249_900, annualPaise: 1_999_900, includes: 'growth',
     features: ['multi_outlet_reporting', 'advanced_analytics', 'demand_forecasting', 'ai_insights', 'priority_support'],
-  }),
+  },
 ];
 
 export function getPlan(code: PlanCode): Plan {

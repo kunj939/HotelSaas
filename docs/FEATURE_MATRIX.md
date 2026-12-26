@@ -35,6 +35,6 @@ Read on 2026-12-26: [home](https://www.petpooja.com/), [POS](https://www.petpooj
 
 **What this means for TableBloom**
 
-- Basic is ₹11,988 a year. If ₹12,000 is an annual price, the two are almost equal, so price alone will not win customers.
+- Basic is ₹9,999 a year since 2026-12-26. If ₹12,000 is an annual price, Basic is about ₹2,000 lower, which alone will not win customers.
 - QR ordering and kitchen display are in Petpooja's add-on and in TableBloom Basic. This is the clearest difference.
 - Petpooja's base plan lists delivery-app integrations; TableBloom has none. Expect this question in demos.
