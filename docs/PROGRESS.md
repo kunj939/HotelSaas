@@ -34,7 +34,8 @@ Read this first when resuming. Last updated 2026-12-27.
 | WhatsApp alert for demo requests | Built and tested against a stand-in for Meta. Off until set up on Render; no real message sent yet |
 | Team screen `/admin`: add restaurants, reset owner passwords, demo requests | Done |
 | `/admin`, Prices: monthly and yearly price of each plan, used by the website and for new payments | Done |
-| `/admin`, Subscriptions: plan, status, end date and agreed price of every outlet | Done. The plan is a record only: features are not locked by plan, and nothing stops when a plan ends |
+| `/admin`, Subscriptions: plan, status, end date and agreed price of every outlet | Done |
+| Features are locked by plan, on the server and on screen | Done. A smaller plan hides features but deletes nothing. When a plan ends or is cancelled, the restaurant keeps working with the same features; the team calls to renew |
 | Password change for everyone; managers can reset staff | Done |
 | `render.yaml`, `Dockerfile`, `docker-compose.yml` | Written, **not run** |
 
@@ -42,7 +43,7 @@ Read this first when resuming. Last updated 2026-12-27.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 73 of 73 pass |
+| API tests on real PostgreSQL | 74 of 74 pass |
 | Website logic | 6 of 6 pass |
 | Browser checks in Chrome | 33 of 33 pass |
 | Type check and builds | Pass |

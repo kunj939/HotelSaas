@@ -6,7 +6,7 @@ import { canSendBills, sendBill } from './alert';
 import type { Config } from './config';
 import { type Db, tx } from './db';
 import { isDemo } from './demo';
-import { audit, businessDate, type Ctx, event, nextNumber, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
+import { allows, needsFeature, audit, businessDate, type Ctx, event, nextNumber, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
 import { ApiError, rateLimit } from './security';
 import { readMenu } from './setup';
 
@@ -88,7 +88,7 @@ async function advance(c: Scope, orderId: string, station: string | null, to: ke
     [orderId, c.outlet.id, station, FROM[to]])).rows;
   if (!items.length) throw new ApiError(409, 'This ticket has already moved on.');
   await c.t.query('UPDATE order_items SET status=$2 WHERE id=ANY($1::uuid[])', [items.map((i) => i.id), to]);
-  await c.t.query(
+  if (allows(c.outlet, 'advanced_inventory')) await c.t.query(
     `INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,order_item_id,user_id)
      SELECT $1,$2,r.ingredient_id,'used',-(r.quantity*i.quantity),i.id,$4 FROM order_items i JOIN recipes r ON r.menu_item_id=i.menu_item_id WHERE i.id=ANY($3::uuid[])
      ON CONFLICT (order_item_id,ingredient_id) DO NOTHING`, [c.org, c.outlet.id, items.filter((i) => i.status === 'new').map((i) => i.id), c.userId]);
@@ -259,7 +259,7 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
       if (now !== l.unitPaise) changed.push(m.name);
       await c.t.query(`INSERT INTO order_items(organization_id,outlet_id,order_id,menu_item_id,name,variant,addons,station,quantity,unit_paise,position,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'served')`, [c.org, c.outlet.id, order.id, m.id, m.name, l.variant, JSON.stringify(l.addons), m.station, l.quantity, l.unitPaise, i]);
     }
-    await c.t.query(`INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,order_item_id,user_id) SELECT $1,$2,r.ingredient_id,'used',-(r.quantity*i.quantity),i.id,$4 FROM order_items i JOIN recipes r ON r.menu_item_id=i.menu_item_id WHERE i.order_id=$3`, [c.org, c.outlet.id, order.id, c.userId]);
+    if (allows(c.outlet, 'advanced_inventory')) await c.t.query(`INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,order_item_id,user_id) SELECT $1,$2,r.ingredient_id,'used',-(r.quantity*i.quantity),i.id,$4 FROM order_items i JOIN recipes r ON r.menu_item_id=i.menu_item_id WHERE i.order_id=$3`, [c.org, c.outlet.id, order.id, c.userId]);
     if (changed.length) await audit(c, 'offline.price-differs', { ref: b.ref, dishes: changed });
     const items = b.lines.map((l) => ({ name: menu.get(l.itemId)!.name as string, variant: l.variant, addons: l.addons, unitPaise: l.unitPaise, quantity: l.quantity }));
     return { invoice: await issue(c, { check, items, t, points: 0, payments: t.total ? [{ mode: b.mode, amountPaise: t.total }] : [], name: b.guest?.name || null, phone: b.guest?.phone || null, operationId: b.operationId, date, offline: { ref: b.ref, at: b.at } }), priceDiffers: changed };
@@ -269,8 +269,9 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     const q = parse(z.object({ date: z.iso.date().optional() }), c.query);
     return { invoices: (await c.t.query(`SELECT ${INVOICE} FROM invoices WHERE outlet_id=$1 AND business_date=$2 ORDER BY created_at DESC LIMIT 500`, [c.outlet.id, q.date ?? (await businessDate(c))])).rows };
   });
-  on('GET', '/bill-sending', 'bill', null, async (c) => ({ on: canSendBills(cfg) && !(await isDemo(c.t, c.org)) }));
+  on('GET', '/bill-sending', 'bill', null, async (c) => ({ on: canSendBills(cfg) && !(await isDemo(c.t, c.org)) }), 'whatsapp');
   on('POST', '/invoices/:id/send', 'bill', z.object({ phone: mobile.refine((v) => v !== '', 'Enter a 10-digit mobile number') }), async (c) => {
+    needsFeature(c.outlet, 'whatsapp');
     if (!canSendBills(cfg) || (await isDemo(c.t, c.org))) throw new ApiError(503, 'One-click sending is not set up. Use Send on WhatsApp.');
     const i = (await c.t.query(`SELECT number,status,snapshot,total_paise,cgst_paise+sgst_paise AS gst FROM invoices WHERE id=$1 AND outlet_id=$2`, [c.params.id, c.outlet.id])).rows[0];
     if (!i) throw new ApiError(404, 'Not found');

@@ -40,6 +40,7 @@ In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.t
 4. Another tenant's record returns 404, not 403.
 5. API instances keep no state. Sessions and rate limits are in PostgreSQL.
 6. A feature is marked `live: true` in `packages/shared/src/plans.ts` or `apps/web/src/lib/site.ts` only after it ships.
+7. A route for a paid feature names it as the last argument of `on(...)`. Orders, the kitchen and bills are in every plan and never depend on payment.
 
 ## Live screens
 

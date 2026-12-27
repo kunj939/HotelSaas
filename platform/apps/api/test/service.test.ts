@@ -394,6 +394,42 @@ describe('growth features', () => {
     expect(f.days).toHaveLength(7); expect(f.days.every((x: any) => x.basedOn >= 3 && x.sales > 0)).toBe(true);
     expect((await ok('owner', '/insights')).insights.some((i: any) => i.title.includes('due to suppliers'))).toBe(true);
   });
+  it('locks what the plan does not include, opens it on a bigger plan, and never touches billing or saved data', async () => {
+    const id = (await call('rival', '/v1/me', undefined, true)).body.organizations[0].id;
+    const at = `/v1/organizations/${id}/outlets/${(await call('rival', `/v1/organizations/${id}/outlets`, undefined, true)).body.outlets[0].id}`;
+    const go = (p: string, body?: object) => call('rival', at + p, body, true), plan = (p: string, status = 'active') => root.query("UPDATE subscriptions SET plan_code=$2,status=$3,current_period_end=current_date-30 WHERE organization_id=$1", [id, p, status]);
+    const growth: [string, object?][] = [['/suppliers'], ['/suppliers', { name: 'Farm' }], ['/expenses'], ['/expenses', { category: 'Gas', amountPaise: 100, date: '2026-01-05' }], ['/loyalty', { percentBp: 500 }], ['/loyalty/balance'], ['/site'], ['/site', { published: true, about: '', hours: '' }], ['/bill-sending'], ['/staff', { name: 'Cap', email: 'cap@rival.test', password: 'long-enough-1', role: 'captain' }]];
+    const premium: [string, object?][] = [['/overview'], ['/analytics'], ['/forecast'], ['/insights'], ['/new-outlet', { name: 'Two', city: 'Pune', tables: 0, billPrefix: 'R2', copyMenu: false }]];
+    const blocked = async (list: [string, object?][], name: string) => { for (const [p, b] of list) { const r = await go(p, b); expect([p, r.status, r.body.error]).toEqual([p, 403, expect.stringContaining(`part of the ${name} plan`)]); } };
+    await plan('basic'); await blocked(growth, 'Growth'); await blocked(premium, 'Premium');
+    expect((await go('/settings')).body).toMatchObject({ plan: 'basic', loyaltyBp: 0 });
+    // Everything a Basic restaurant needs still works, even after its plan has ended.
+    for (const p of ['/live', '/menu', '/tables', '/stock', '/customers', '/reports', '/invoices', '/staff']) expect([p, (await go(p)).status]).toEqual([p, 200]);
+    const category = (await go('/menu/categories', { name: 'Food' })).body.id, dish = (await go('/menu/items', { categoryId: category, name: 'Thali', foodType: 'veg', pricePaise: 40000, station: 'Main kitchen' })).body.id;
+    const rice = (await go('/stock/ingredients', { name: 'Rice', unit: 'g', lowLevel: 0 })).body.id, recipe = { itemId: dish, lines: [{ ingredientId: rice, quantity: 100 }] };
+    expect((await go('/stock/recipes', recipe)).status).toBe(403);
+    const stock = async () => (await go('/stock')).body.ingredients[0].quantity;
+    const sell = async () => {
+      const o = (await go('/orders', { operationId: op(), channel: 'takeaway', lines: [{ itemId: dish, quantity: 1 }] })).body; expect((await go(`/orders/${o.id}/advance`, { to: 'preparing' })).status).toBe(200);
+      const r = await go(`/checks/${o.checkId}/settle`, { ...pay(42000), guest: { name: 'Ila', phone: '9811122234' } }); expect(r.status).toBe(200); return r.body.invoice.snapshot.loyalty;
+    };
+    expect(await sell()).toBeUndefined();
+
+    await plan('growth'); await blocked(premium, 'Premium');
+    for (const [p, b] of growth) expect([p, (await go(p, b)).status]).toEqual([p, 200]);
+    expect((await go('/stock/recipes', recipe)).status).toBe(200);
+    expect(await sell()).toEqual({ earned: 20, used: 0, balance: 20 }); expect(await stock()).toBe(-100);
+    expect((await call('', '/v1/public/sites/rival', undefined, true)).status).toBe(200);
+    // A cancelled plan keeps its features.
+    await plan('growth', 'cancelled'); expect((await go('/suppliers')).body.suppliers).toHaveLength(1);
+
+    await plan('basic'); await blocked([['/suppliers'], ['/expenses']], 'Growth');
+    expect(await sell()).toBeUndefined(); expect(await stock()).toBe(-100);
+    expect((await call('', '/v1/public/sites/rival', undefined, true)).status).toBe(404);
+    // Back on Growth, everything saved is still there.
+    await plan('growth'); expect((await go('/suppliers')).body.suppliers).toHaveLength(1); expect((await go('/loyalty/balance?phone=9811122234')).body.points).toBe(20);
+    await plan('premium'); for (const [p, b] of premium) expect([p, (await go(p, b)).status]).toEqual([p, 200]);
+  });
   it('adds an outlet with a copied menu, kept apart from the first and compared in one report', async () => {
     const add = { name: 'Bloom Express', city: 'Jaipur', tables: 3, billPrefix: 'BX', copyMenu: true };
     expect((await call('owner', '/new-outlet', { ...add, billPrefix: 'BB' })).status).toBe(409);

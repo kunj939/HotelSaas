@@ -492,10 +492,19 @@ try {
     await team.setViewportSize({ width: 360, height: 800 }); await fits(team, 'prices at 360'); await shot(team, 'admin-prices-360', { fullPage: true });
     await team.getByRole('button', { name: 'Subscriptions' }).click(); await team.getByRole('row').filter({ hasText: 'E2E Cafe' }).waitFor(); await fits(team, 'subscriptions at 360'); await shot(team, 'admin-subscriptions-360');
     await team.setViewportSize({ width: 1280, height: 900 }); await shot(team, 'admin-subscriptions');
+    // The Basic restaurant sees which plan has a feature. After the change it can use it.
+    await buyer.goto(`${WEB}/login`); await buyer.getByLabel('Email').fill('owner@e2e.test'); await buyer.getByLabel('Password').fill('my-own-password'); await buyer.getByRole('button', { name: 'Sign in' }).click(); await buyer.waitForURL('**/app');
+    const section = (n) => buyer.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: n });
+    await view(buyer, 'Stock'); await buyer.getByText('Recipe-based stock is part of the Growth plan.').waitFor(); await fits(buyer, 'locked recipes at 360'); await shot(buyer, 'locked-stock-360', { fullPage: true });
+    await section('Suppliers').click(); await buyer.getByText('Supplier management is part of the Growth plan.').waitFor(); await buyer.getByRole('link', { name: 'See the Growth plan' }).waitFor(); await fits(buyer, 'locked suppliers at 360'); await shot(buyer, 'locked-360');
+    await view(buyer, 'Expenses'); await buyer.getByText('Expense management is part of the Growth plan.').waitFor();
+    await view(buyer, 'Reports'); await buyer.getByText('Net sales').first().waitFor(); for (const t of ['Profit', 'Forecast', 'Insights', 'Outlets']) { await section(t).click(); await buyer.getByText('is part of the Premium plan.').waitFor(); }
+    await buyer.setViewportSize({ width: 1280, height: 900 }); await shot(buyer, 'locked-reports'); await buyer.setViewportSize({ width: 360, height: 800 });
     const row = team.getByRole('row').filter({ hasText: 'E2E Cafe' }); await row.getByText('Trial', { exact: true }).waitFor(); await row.getByRole('button', { name: 'Change' }).click();
     const d = team.getByRole('dialog'), was = await d.getByLabel('Ends on').inputValue(); await team.waitForLoadState('networkidle'); await d.getByLabel('Plan').selectOption('premium'); assert.equal(await d.getByLabel('Agreed price per month, in rupees').inputValue(), '2799');
     await d.getByRole('button', { name: 'Add 1 year' }).click(); assert.equal((await d.getByLabel('Ends on').inputValue()).slice(0, 4), String(Number(was.slice(0, 4)) + 1)); await shot(team, 'admin-subscription-edit');
     await d.getByRole('button', { name: 'Save subscription' }).click(); await d.waitFor({ state: 'detached' }); await row.getByText('Paying', { exact: true }).waitFor(); await row.getByText('₹2,799 / month').waitFor();
+    await buyer.reload(); await view(buyer, 'Stock'); await section('Suppliers').click(); await buyer.getByRole('button', { name: 'Add supplier' }).waitFor(); await view(buyer, 'Reports'); await section('Outlets').click(); await buyer.getByRole('button', { name: 'Add outlet' }).waitFor();
     await team.getByRole('button', { name: /^On trial/ }).click(); await row.waitFor({ state: 'detached' });
   })));
   await check('website still renders with the API down', () => page(1280, async (p) => {

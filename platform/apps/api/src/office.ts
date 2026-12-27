@@ -37,14 +37,14 @@ export function officeRoutes(app: FastifyInstance, db: Db) {
         .catch((e: { code?: string }) => { throw e.code === '23505' ? new ApiError(400, 'Use each ingredient once.') : e.code === '23503' ? new ApiError(404, 'Dish or ingredient not found') : e; });
     }
     return { ok: true };
-  });
+  }, 'advanced_inventory');
 
-  on('GET', '/expenses', 'reports', null, async (c) => ({ expenses: (await c.t.query(`SELECT id,category,amount_paise AS amount,note,spent_on::text AS date FROM expenses WHERE outlet_id=$1 ORDER BY spent_on DESC,created_at DESC LIMIT 200`, [c.outlet.id])).rows }));
+  on('GET', '/expenses', 'reports', null, async (c) => ({ expenses: (await c.t.query(`SELECT id,category,amount_paise AS amount,note,spent_on::text AS date FROM expenses WHERE outlet_id=$1 ORDER BY spent_on DESC,created_at DESC LIMIT 200`, [c.outlet.id])).rows }), 'expense_management');
   on('POST', '/expenses', 'reports', z.object({ category: text('a category', 60), amountPaise: z.number().int().min(1, 'Enter an amount').max(1_000_000_000), note: z.string().trim().max(200).default(''), date: z.iso.date('Choose a date') }), async (c) => {
     const b = c.body;
     await c.t.query('INSERT INTO expenses(organization_id,outlet_id,category,amount_paise,note,spent_on,created_by) VALUES($1,$2,$3,$4,$5,$6,$7)', [c.org, c.outlet.id, b.category, b.amountPaise, b.note, b.date, c.userId]);
     await audit(c, 'expense.add', { amount: b.amountPaise }); return { ok: true };
-  });
+  }, 'expense_management');
 
   on('GET', '/customers', 'bill', null, async (c) => ({
     customers: (await c.t.query(`SELECT id,name,phone,visits,spent_paise::float8 AS spent,last_visit AS "lastVisit",(SELECT greatest(coalesce(sum(points),0),0)::int FROM loyalty_transactions l WHERE l.customer_id=customers.id) AS points FROM customers WHERE outlet_id=$1 ORDER BY last_visit DESC LIMIT 500`, [c.outlet.id])).rows,

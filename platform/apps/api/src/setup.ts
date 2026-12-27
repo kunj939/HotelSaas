@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ROLES } from '@tablebloom/shared';
 import { type Db, scoped } from './db';
-import { audit, type Ctx, event, outletRoutes, parse, type Scope, text, uuid } from './http';
+import { audit, type Ctx, event, needsFeature, outletRoutes, parse, type Scope, text, uuid } from './http';
 import { usePayment } from './payments';
 import { ApiError, hashPassword } from './security';
 
@@ -128,7 +128,7 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
     await audit(c, 'table.new-code', { table: c.params.id }); return { ok: true };
   });
 
-  on('GET', '/settings', null, null, async ({ outlet: o }) => ({ name: o.name, city: o.city, address: o.address, phone: o.phone, gstin: o.gstin, taxBp: o.tax_bp, qrOrdering: o.qr_ordering, billPrefix: o.bill_prefix, receiptMm: o.receipt_mm, loyaltyBp: o.loyalty_bp, timezone: o.timezone }));
+  on('GET', '/settings', null, null, async ({ outlet: o }) => ({ name: o.name, city: o.city, address: o.address, phone: o.phone, gstin: o.gstin, taxBp: o.tax_bp, qrOrdering: o.qr_ordering, billPrefix: o.bill_prefix, receiptMm: o.receipt_mm, loyaltyBp: o.loyalty_bp, timezone: o.timezone, plan: o.plan ?? 'basic' }));
   on('POST', '/settings', 'manage', z.object({
     name: text('a restaurant name', 120), address: z.string().trim().max(300), phone: z.string().trim().max(30),
     gstin: z.string().trim().toUpperCase().refine((v) => v === '' || /^[0-9]{2}[A-Z0-9]{13}$/.test(v), 'GSTIN must be 15 letters and numbers'),
@@ -146,6 +146,7 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
   on('POST', '/staff', 'manage', z.object({ name: text('a name', 80), email, password: newPassword, role: z.enum(ROLES) }), async (c) => {
     const b = c.body;
     if (['owner', 'manager'].includes(b.role) && c.role !== 'owner') throw new ApiError(403, 'Only an owner can add an owner or manager.');
+    if (b.role === 'captain') needsFeature(c.outlet, 'captain_ordering');
     const u = (await c.t.query('INSERT INTO users(email,full_name,password_hash) VALUES($1,$2,$3) RETURNING id', [b.email, b.name, await hashPassword(b.password)]).catch(clash('That email already has a TableBloom login.'))).rows[0];
     const m = (await c.t.query('INSERT INTO memberships(organization_id,user_id,role,all_outlets) VALUES($1,$2,$3,$4) RETURNING id', [c.org, u.id, b.role, b.role === 'owner'])).rows[0];
     if (b.role !== 'owner') await c.t.query('INSERT INTO membership_outlets VALUES($1,$2,$3)', [c.org, m.id, c.outlet.id]);

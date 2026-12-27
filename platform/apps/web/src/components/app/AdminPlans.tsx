@@ -87,6 +87,7 @@ function Edit({ s, onClose, onDone }: { s: Subscription; onClose: () => void; on
     <Modal title={`Subscription of ${s.outlet}`} onClose={onClose}>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <Field label="Plan"><select className="field" value={plan} onChange={(e) => { const p = e.target.value as PlanCode; setPlan(p); if (list) setPrice(String(list[p].monthlyPaise / 100)); }}>{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>
+        {plan !== s.plan && <p className="rounded-lg bg-soft p-3 text-sm">{PLAN_CODES.indexOf(plan) < PLAN_CODES.indexOf(s.plan) ? `Features that are not in ${getPlan(plan).name} will be locked. Nothing is deleted.` : `The restaurant gets the ${getPlan(plan).name} features when it next opens or reloads the app.`}</p>}
         <Field label="Status"><select className="field" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="trial">Trial</option><option value="active">Paying</option><option value="cancelled">Cancelled</option></select></Field>
         <div>
           <Field label="Ends on"><input type="date" required className="field" value={until} onChange={(e) => setUntil(e.target.value)} /></Field>

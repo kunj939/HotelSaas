@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { normaliseMobile } from '@tablebloom/shared';
+import { hasFeature, normaliseMobile } from '@tablebloom/shared';
 import { type Db, tx } from './db';
 import { forecast } from './forecast';
 import { audit, businessDate, type Ctx, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
@@ -56,12 +56,12 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
     purchases: (await c.t.query(`SELECT p.id,s.name AS supplier,p.bill_no AS "billNo",p.bought_on::text AS date,p.total_paise AS total,
       (SELECT json_agg(json_build_object('name',i.name,'unit',i.unit,'quantity',m.quantity,'cost',m.cost_paise) ORDER BY i.name) FROM stock_movements m JOIN ingredients i ON i.id=m.ingredient_id WHERE m.purchase_id=p.id) AS lines
       FROM purchases p JOIN suppliers s ON s.id=p.supplier_id WHERE p.outlet_id=$1 ORDER BY p.bought_on DESC,p.created_at DESC LIMIT 50`, [c.outlet.id])).rows,
-  }));
+  }), 'supplier_management');
   on('POST', '/suppliers', 'stock', z.object({ name: text('a supplier name', 80), phone: z.string().trim().max(30).default('') }), async (c) => {
     const r = await c.t.query('INSERT INTO suppliers(organization_id,outlet_id,name,phone) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id', [c.org, c.outlet.id, c.body.name, c.body.phone]);
     if (!r.rowCount) throw new ApiError(409, 'That supplier already exists.');
     return r.rows[0];
-  });
+  }, 'supplier_management');
   const supplier = async (c: Ctx) => { if (!(await c.t.query('SELECT 1 FROM suppliers WHERE id=$1 AND outlet_id=$2', [c.params.id, c.outlet.id])).rowCount) throw new ApiError(404, 'Supplier not found'); };
   on('POST', '/suppliers/:id/purchases', 'stock', z.object({
     operationId, billNo: z.string().trim().max(40).default(''), date: day,
@@ -78,42 +78,42 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
       await c.t.query(`INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,cost_paise,purchase_id,note,user_id) VALUES($1,$2,$3,'purchase',$4,$5,$6,$7,$8)`, [c.org, c.outlet.id, l.ingredientId, l.quantity, l.costPaise, p.id, b.billNo && `Bill ${b.billNo}`, c.userId]);
     }
     await audit(c, 'purchase.add', { purchase: p.id }); return { id: p.id };
-  });
+  }, 'supplier_management');
   on('POST', '/suppliers/:id/payments', 'stock', z.object({ operationId, amountPaise: money, date: day }), async (c) => {
     await supplier(c);
     await c.t.query('INSERT INTO supplier_payments(organization_id,outlet_id,supplier_id,operation_id,amount_paise,paid_on,user_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (outlet_id,operation_id) DO NOTHING', [c.org, c.outlet.id, c.params.id, c.body.operationId, c.body.amountPaise, c.body.date, c.userId]);
     await audit(c, 'supplier.pay', { supplier: c.params.id, amount: c.body.amountPaise }); return { ok: true };
-  });
+  }, 'supplier_management');
 
   // Loyalty
   on('POST', '/loyalty', 'manage', z.object({ percentBp: z.number().int().min(0).max(2000, 'Give back at most 20%') }), async (c) => {
     await c.t.query('UPDATE outlets SET loyalty_bp=$2 WHERE id=$1', [c.outlet.id, c.body.percentBp]);
     await audit(c, 'loyalty.save', c.body); return { ok: true };
-  });
+  }, 'crm_loyalty');
   on('GET', '/loyalty/balance', 'bill', null, async (c) => {
     const phone = normaliseMobile(String(c.query.phone ?? ''));
     const r = (await c.t.query('SELECT c.name,coalesce(sum(l.points),0)::int AS points FROM customers c LEFT JOIN loyalty_transactions l ON l.customer_id=c.id WHERE c.outlet_id=$1 AND c.phone=$2 GROUP BY c.id', [c.outlet.id, phone])).rows[0];
     return { name: r?.name ?? null, points: Math.max(0, r?.points ?? 0) };
-  });
+  }, 'crm_loyalty');
 
   // Website
   on('GET', '/site', 'manage', null, async (c) => {
     const o = (await c.t.query('SELECT slug,about,opening_hours AS hours,EXISTS (SELECT 1 FROM public_sites p WHERE p.outlet_id=outlets.id) AS published FROM outlets WHERE id=$1', [c.outlet.id])).rows[0];
     return o;
-  });
+  }, 'restaurant_website');
   on('POST', '/site', 'manage', z.object({ published: z.boolean(), about: z.string().trim().max(1000), hours: z.string().trim().max(300) }), async (c) => {
     await c.t.query('UPDATE outlets SET about=$2,opening_hours=$3 WHERE id=$1', [c.outlet.id, c.body.about, c.body.hours]);
     if (c.body.published) await c.t.query('INSERT INTO public_sites(slug,organization_id,outlet_id) SELECT slug,organization_id,id FROM outlets WHERE id=$1 ON CONFLICT DO NOTHING', [c.outlet.id]);
     else await c.t.query('DELETE FROM public_sites WHERE outlet_id=$1', [c.outlet.id]);
     await audit(c, 'site.save', { published: c.body.published }); return { ok: true };
-  });
+  }, 'restaurant_website');
   app.get('/v1/public/sites/:slug', async (req) => {
     const s = (await db.query('SELECT * FROM public_sites WHERE slug=$1', [(req.params as { slug: string }).slug])).rows[0];
     if (!s) throw new ApiError(404, 'Not found');
     return tx(db, async (t) => {
       await t.query(`SELECT set_config('app.org_id',$1,true),set_config('app.user_id','',true)`, [s.organization_id]);
-      const o = (await t.query('SELECT * FROM outlets WHERE id=$1 AND deleted_at IS NULL', [s.outlet_id])).rows[0];
-      if (!o) throw new ApiError(404, 'Not found');
+      const o = (await t.query('SELECT o.*,p.plan_code FROM outlets o JOIN subscriptions p ON p.outlet_id=o.id WHERE o.id=$1 AND o.deleted_at IS NULL', [s.outlet_id])).rows[0];
+      if (!o || !hasFeature(o.plan_code, 'restaurant_website')) throw new ApiError(404, 'Not found');
       return { restaurant: { name: o.name, city: o.city, address: o.address, phone: o.phone, about: o.about, hours: o.opening_hours }, ordering: !!(await t.query('SELECT 1 FROM order_links WHERE outlet_id=$1', [o.id])).rowCount, ...(await readMenu({ t, org: s.organization_id, outlet: o, userId: null }, true)) };
     });
   });
@@ -127,7 +127,7 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
       FROM outlets o JOIN memberships m ON m.organization_id=o.organization_id AND m.user_id=$2 LEFT JOIN invoices v ON v.outlet_id=o.id AND v.status='issued' AND v.business_date BETWEEN $3 AND $4
       WHERE o.organization_id=$1 AND o.deleted_at IS NULL AND (m.all_outlets OR EXISTS (SELECT 1 FROM membership_outlets x WHERE x.membership_id=m.id AND x.outlet_id=o.id))
       GROUP BY o.id ORDER BY "netSales" DESC,o.name`, [c.org, c.userId, q.from, q.to])).rows };
-  });
+  }, 'multi_outlet_reporting');
   on('POST', '/new-outlet', 'manage', z.object({ name: text('an outlet name', 120), city: text('a city', 80), tables: z.number().int().min(0).max(200), billPrefix: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,3}$/, 'Use 1 to 3 letters or numbers for the bill prefix'), copyMenu: z.boolean() }), async (c) => {
     const b = c.body;
     if (c.role !== 'owner') throw new ApiError(403, 'Only an owner can add an outlet.');
@@ -144,7 +144,7 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
     }
     for (let i = 1; i <= b.tables; i++) await addTable({ ...c, outlet }, String(i), 'Main floor', 4);
     await audit(c, 'outlet.add', { added: outlet.id }); return { id: outlet.id };
-  });
+  }, 'multi_outlet_reporting');
 
   // Profit, forecast and insights
   on('GET', '/analytics', 'reports', null, async (c) => {
@@ -154,9 +154,9 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
     const [waste] = (await c.t.query(`WITH ${COST} SELECT coalesce(round(sum(-m.quantity*k.unit)),0)::float8 AS n FROM stock_movements m JOIN cost k ON k.ingredient_id=m.ingredient_id WHERE m.outlet_id=$1 AND m.kind='wastage' AND (m.at AT TIME ZONE $4)::date BETWEEN $2 AND $3`, [...v, c.outlet.timezone])).rows;
     return { ...q, ...sum, expenses: spent!.n, wastage: waste!.n, dishes: await dishProfit(c, q.from, q.to),
       channels: (await c.t.query(`SELECT snapshot->>'channel' AS channel,count(*)::int AS bills,sum(subtotal_paise-discount_paise)::float8 AS sales FROM invoices WHERE outlet_id=$1 AND status='issued' AND business_date BETWEEN $2 AND $3 GROUP BY 1 ORDER BY 3 DESC`, v)).rows };
-  });
-  on('GET', '/forecast', 'reports', null, (c) => plan(c));
-  on('GET', '/insights', 'reports', null, async (c) => ({ insights: await insights(c) }));
+  }, 'advanced_analytics');
+  on('GET', '/forecast', 'reports', null, (c) => plan(c), 'demand_forecasting');
+  on('GET', '/insights', 'reports', null, async (c) => ({ insights: await insights(c) }), 'ai_insights');
 }
 
 /** Fixed rules over the restaurant's own records. Every line states the figures behind it. */

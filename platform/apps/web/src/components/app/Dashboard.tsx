@@ -5,7 +5,7 @@ import { type Menu, request, RequestError, type Settings, useLive } from '@/lib/
 import { Icon, type IconName } from '../Icon';
 import { LogoMark } from '../Logo';
 import { AccountDialog } from './Account';
-import { AppProvider, usePrinter } from './kit';
+import { AppProvider, Gate, usePrinter } from './kit';
 import { NavBar, type NavItem } from './NavBar';
 import { forgetCopies, prepareOffline, saved, unsentAnywhere, useOfflineBills } from '@/lib/offline';
 import { CustomersTabs, ReportsTabs, SettingsTabs, StockTabs } from './Growth';
@@ -14,10 +14,11 @@ import { OfflinePage } from './Offline';
 import { Floor, Kitchen } from './Service';
 import { useBell } from './useBell';
 
+const Expenses = () => <Gate title="Expenses" feature="expense_management" why="Record rent, gas, repairs and other costs, and see them in your reports."><ExpensesPage /></Gate>;
 const VIEWS: { id: string; name: string; icon: IconName; needs: Permission; View: () => React.ReactNode }[] = [
   { id: 'tables', icon: 'dining', name: 'Tables', needs: 'order', View: Floor }, { id: 'kitchen', icon: 'kitchen', name: 'Kitchen', needs: 'kitchen', View: Kitchen }, { id: 'bills', icon: 'captain', name: 'Bills', needs: 'bill', View: BillsPage },
   { id: 'reports', icon: 'chart', name: 'Reports', needs: 'reports', View: ReportsTabs }, { id: 'menu', icon: 'menu', name: 'Menu', needs: 'manage', View: MenuPage }, { id: 'stock', icon: 'stock', name: 'Stock', needs: 'stock', View: StockTabs },
-  { id: 'customers', icon: 'guests', name: 'Customers', needs: 'bill', View: CustomersTabs }, { id: 'expenses', icon: 'wallet', name: 'Expenses', needs: 'reports', View: ExpensesPage }, { id: 'staff', icon: 'staff', name: 'Staff', needs: 'manage', View: StaffPage },
+  { id: 'customers', icon: 'guests', name: 'Customers', needs: 'bill', View: CustomersTabs }, { id: 'expenses', icon: 'wallet', name: 'Expenses', needs: 'reports', View: Expenses }, { id: 'staff', icon: 'staff', name: 'Staff', needs: 'manage', View: StaffPage },
   { id: 'qr', icon: 'qr', name: 'Tables and QR', needs: 'manage', View: TablesPage }, { id: 'settings', icon: 'settings', name: 'Settings', needs: 'manage', View: SettingsTabs },
 ];
 interface Place { base: string; outletName: string; role: string; userName: string }

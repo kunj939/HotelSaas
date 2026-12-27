@@ -1,6 +1,7 @@
 'use client';
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { can, type FeatureKey, FEATURES, hasFeature, planWith } from '@tablebloom/shared';
 import type { Live, Menu, Settings } from '@/lib/client';
 import type { useOfflineBills } from '@/lib/offline';
 
@@ -8,6 +9,24 @@ export interface AppState { base: string; role: string; userName: string; live: 
 const Ctx = createContext<AppState | null>(null);
 export const AppProvider = Ctx.Provider;
 export const useApp = () => { const c = useContext(Ctx); if (!c) throw new Error('Outside the app'); return c; };
+
+/** Whether this outlet's plan includes a feature. The server decides; this only chooses what to show. */
+export const useFeature = (f: FeatureKey) => { const { settings } = useApp(); return !settings.plan || hasFeature(settings.plan, f); };
+function Upgrade({ feature, why }: { feature: FeatureKey; why: string }) {
+  const { role } = useApp(), plan = planWith(feature);
+  return (
+    <div className="max-w-xl rounded-xl bg-soft p-5 sm:p-6">
+      <p className="text-lg font-semibold">{FEATURES[feature].label} is part of the {plan.name} plan.</p>
+      <p className="mt-1.5 text-muted">{why}</p>
+      {can(role, 'manage') ? <><a className="btn-sm mt-4" href={`/buy?plan=${plan.code}`} target="_blank" rel="noreferrer">See the {plan.name} plan</a><p className="mt-3 text-sm text-muted">After you pay, TableBloom changes your plan. Your menu, bills and other records stay as they are.</p></> : <p className="mt-3 text-sm text-muted">Ask the owner about changing the plan.</p>}
+    </div>
+  );
+}
+/** Shows a part of the app, or which plan has it. The locked part is not loaded at all. */
+export function Gate({ feature, why, title, children }: { feature: FeatureKey; why: string; title?: string; children: ReactNode }) {
+  if (useFeature(feature)) return children;
+  return title ? <Page title={title}><Upgrade feature={feature} why={why} /></Page> : <Upgrade feature={feature} why={why} />;
+}
 
 /** Runs one action at a time and reports its error, so a double click cannot send twice. */
 export function useAction() {

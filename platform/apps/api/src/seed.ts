@@ -8,7 +8,7 @@ import { hashPassword } from './security';
 
 export const DEMO_PASSWORD = 'bloom-demo-1234';
 export interface Sample { slug: string; password: string; email: (role: string) => string; plan: 'basic' | 'premium'; /** Adds bills for the last few hours. */ today: boolean }
-const LOCAL: Sample = { slug: 'bloom-bistro-demo', password: DEMO_PASSWORD, email: (role) => `${role}@bloom.test`, plan: 'basic', today: false };
+const LOCAL: Sample = { slug: 'bloom-bistro-demo', password: DEMO_PASSWORD, email: (role) => `${role}@bloom.test`, plan: 'premium', today: false };
 export const SAMPLE_STAFF = [['manager', 'Kabir'], ['cashier', 'Meera'], ['captain', 'Imran'], ['chef', 'Ravi']] as const;
 const MENU: [string, string, number, string, string, [string, number][]?][] = [
   ['Starters', 'Paneer Malai Tikka', 260, 'Tandoor', 'veg'], ['Starters', 'Chicken Tikka', 320, 'Tandoor', 'nonveg'], ['Starters', 'Hara Bhara Kebab', 210, 'Main kitchen', 'veg'],

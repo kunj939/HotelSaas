@@ -1,11 +1,18 @@
 'use client';
 import { useState } from 'react';
-import { normaliseMobile } from '@tablebloom/shared';
+import { can, normaliseMobile } from '@tablebloom/shared';
 import { type Invoice, request, useLoad, whatsappBill } from '@/lib/client';
-import { useAction, useApp } from './kit';
+import { Gate, useAction, useApp, useFeature } from './kit';
+
+/** A cashier on a plan without this sees nothing, so billing stays quick. */
+export function SendBill({ v }: { v: Invoice }) {
+  const { role } = useApp();
+  if (!useFeature('whatsapp') && !can(role, 'manage')) return null;
+  return <Gate feature="whatsapp" why="Send the bill to the guest’s mobile."><Send v={v} /></Gate>;
+}
 
 /** Sends a bill to the guest's mobile. One click when TableBloom's WhatsApp number is set up; otherwise it opens WhatsApp with the bill written out. */
-export function SendBill({ v }: { v: Invoice }) {
+function Send({ v }: { v: Invoice }) {
   const { base } = useApp();
   const { busy, act } = useAction();
   const { data } = useLoad<{ on: boolean }>(`${base}/bill-sending`);

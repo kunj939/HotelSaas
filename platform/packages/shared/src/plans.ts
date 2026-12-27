@@ -87,6 +87,10 @@ export function planFeatures(code: PlanCode): FeatureKey[] {
   return [...(p.includes ? planFeatures(p.includes) : []), ...p.features];
 }
 
+export const hasFeature = (plan: PlanCode, f: FeatureKey): boolean => planFeatures(plan).includes(f);
+/** The smallest plan that includes a feature. */
+export const planWith = (f: FeatureKey): Plan => PLANS.find((p) => p.features.includes(f))!;
+
 export function formatPaise(paise: number): string {
   return '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }

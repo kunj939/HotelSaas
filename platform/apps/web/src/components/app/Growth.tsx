@@ -1,22 +1,22 @@
 'use client';
 import { type ReactNode, useRef, useState } from 'react';
-import { can, type Permission } from '@tablebloom/shared';
+import { can, type FeatureKey, hasFeature, type Permission, planWith } from '@tablebloom/shared';
 import { newOperation, request, rupees, toPaise, useLoad } from '@/lib/client';
-import { Empty, Field, form, Modal, Page, Table, useAction, useApp } from './kit';
+import { Empty, Field, form, Gate, Modal, Page, Table, useAction, useApp } from './kit';
 import { amount, CustomersPage, paiseOrThrow, Problem, ReportsPage, SettingsPage, StockPage, today } from './Office';
 
-type Tab = [name: string, needs: Permission, View: () => ReactNode];
+type Tab = [name: string, needs: Permission, View: () => ReactNode, feature?: FeatureKey, why?: string];
 function Tabs({ tabs }: { tabs: Tab[] }) {
-  const { role } = useApp();
+  const { role, settings } = useApp();
   const mine = tabs.filter(([, p]) => can(role, p));
   const [at, setAt] = useState(0);
-  const View = mine[at]![2];
-  return <>{mine.length > 1 && <nav aria-label="Sections" className="flex gap-5 overflow-x-auto border-b border-line px-4 md:px-7">{mine.map(([name], i) => <button key={name} aria-current={i === at ? 'page' : undefined} onClick={() => setAt(i)} className={`min-h-12 shrink-0 border-b-[3px] font-semibold ${i === at ? 'border-brand' : 'border-transparent text-muted hover:text-ink'}`}>{name}</button>)}</nav>}<View key={at} /></>;
+  const [title, , View, feature, why] = mine[at]!;
+  return <>{mine.length > 1 && <nav aria-label="Sections" className="flex gap-5 overflow-x-auto border-b border-line px-4 md:px-7">{mine.map(([name, , , f], i) => <button key={name} aria-current={i === at ? 'page' : undefined} onClick={() => setAt(i)} className={`min-h-12 shrink-0 border-b-[3px] font-semibold ${i === at ? 'border-brand' : 'border-transparent text-muted hover:text-ink'}`}>{name}{f && settings.plan && !hasFeature(settings.plan, f) && <span className="ml-1.5 rounded bg-soft px-1.5 py-0.5 text-xs text-warn">{planWith(f).name}</span>}</button>)}</nav>}{feature ? <Gate key={at} title={title} feature={feature} why={why!}><View /></Gate> : <View key={at} />}</>;
 }
-export const ReportsTabs = () => <Tabs tabs={[['Sales', 'reports', ReportsPage], ['Profit', 'reports', ProfitPage], ['Forecast', 'reports', ForecastPage], ['Insights', 'reports', InsightsPage], ['Outlets', 'reports', OutletsPage]]} />;
-export const StockTabs = () => <Tabs tabs={[['Stock levels', 'stock', StockPage], ['Suppliers', 'stock', SuppliersPage]]} />;
-export const CustomersTabs = () => <Tabs tabs={[['Guests', 'bill', CustomersPage], ['Loyalty points', 'manage', LoyaltyPage]]} />;
-export const SettingsTabs = () => <Tabs tabs={[['Restaurant', 'manage', SettingsPage], ['Website', 'manage', SitePage]]} />;
+export const ReportsTabs = () => <Tabs tabs={[['Sales', 'reports', ReportsPage], ['Profit', 'reports', ProfitPage, 'advanced_analytics', 'See what each dish earns after its ingredients.'], ['Forecast', 'reports', ForecastPage, 'demand_forecasting', 'See the bills, sales and ingredients to expect in the next 7 days.'], ['Insights', 'reports', InsightsPage, 'ai_insights', 'Get short notes on what needs attention, from your own records.'], ['Outlets', 'reports', OutletsPage, 'multi_outlet_reporting', 'Add outlets to this account and compare them in one report.']]} />;
+export const StockTabs = () => <Tabs tabs={[['Stock levels', 'stock', StockPage], ['Suppliers', 'stock', SuppliersPage, 'supplier_management', 'Enter supplier bills, update stock from them and see what you still owe.']]} />;
+export const CustomersTabs = () => <Tabs tabs={[['Guests', 'bill', CustomersPage], ['Loyalty points', 'manage', LoyaltyPage, 'crm_loyalty', 'Give guests points on each bill that they can use next time.']]} />;
+export const SettingsTabs = () => <Tabs tabs={[['Restaurant', 'manage', SettingsPage], ['Website', 'manage', SitePage, 'restaurant_website', 'Publish a page with your menu, opening hours and address.']]} />;
 
 function usePeriod() {
   const [days, setDays] = useState(30);

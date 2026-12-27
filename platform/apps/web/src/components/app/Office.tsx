@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { can, ROLES, STATIONS } from '@tablebloom/shared';
 import { clock, type Invoice, type MenuItem, type Option, request, RequestError, rupees, toPaise, useLoad } from '@/lib/client';
-import { Empty, Field, form, Modal, Page, Table, useAction, useApp } from './kit';
+import { Empty, Field, form, Modal, Page, Table, useAction, useApp, Gate, useFeature } from './kit';
 import { FoodMark } from '../FoodMark';
 import { Icon } from '../Icon';
 import { Qr, QrCard } from './QrCard';
@@ -152,10 +152,10 @@ export function StockPage() {
         </div>
         <div>
           <h2 className="mb-3 text-lg">Recipe for one portion</h2>
-          <select aria-label="Dish" value={dish} onChange={(e) => setDish(e.target.value)} className="field"><option value="">Choose a dish</option>{menu.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
+          <Gate feature="advanced_inventory" why="Stock goes down by itself as the kitchen cooks each dish."><select aria-label="Dish" value={dish} onChange={(e) => setDish(e.target.value)} className="field"><option value="">Choose a dish</option>{menu.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
           {dish && <form key={dish + recipe.length} className="mt-3" onSubmit={(e) => { const f = form(e); void act(async () => { await request(`${base}/stock/recipes`, { itemId: dish, lines: data.ingredients.filter((i) => Number(f[i.id]) > 0).map((i) => ({ ingredientId: i.id, quantity: Number(f[i.id]) })) }); await reload(); say('Recipe saved'); }); }}>
             {data.ingredients.map((i) => <label key={i.id} className="flex items-center justify-between gap-4 border-b border-line py-1.5"><span>{i.name}</span><span className="flex items-center gap-2"><input name={i.id} type="number" min={0} step={1} defaultValue={recipe.find((r) => r.ingredientId === i.id)?.quantity ?? ''} className="field w-28" /><span className="w-8">{i.unit}</span></span></label>)}
-            <button disabled={busy} className="btn-sm mt-3 w-full">Save recipe</button><p className="mt-2 text-sm text-muted">Stock drops when the kitchen starts the dish. Every size uses the same recipe.</p></form>}
+            <button disabled={busy} className="btn-sm mt-3 w-full">Save recipe</button><p className="mt-2 text-sm text-muted">Stock drops when the kitchen starts the dish. Every size uses the same recipe.</p></form>}</Gate>
           <h2 className="mt-8 mb-2 text-lg">Recent changes</h2>
           <ul className="max-h-80 overflow-y-auto">{data.history.map((h) => <li key={h.id} className="flex justify-between gap-3 border-b border-line py-2"><span>{h.name} <span className="text-muted capitalize">{h.kind}{h.note && `, ${h.note}`}</span></span><b>{h.quantity > 0 ? '+' : ''}{amount(h.quantity, h.unit)}</b></li>)}</ul>
         </div>
@@ -226,6 +226,7 @@ export function ExpensesPage() {
 
 const roleName = (r: string) => r.replace('_', ' ').replace(/^./, (c) => c.toUpperCase());
 export function StaffPage() {
+  const captains = useFeature('captain_ordering');
   const { base, role, say } = useApp();
   const { busy, act } = useAction();
   const [reset, setReset] = useState<{ id: string; name: string } | null>(null);
@@ -233,7 +234,7 @@ export function StaffPage() {
   return (
     <Page title="Staff"><Problem text={error} />
       <form autoComplete="off" className="mb-8 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_1fr_1fr_auto]" onSubmit={(e) => { const el = e.currentTarget, f = form(e); void act(async () => { await request(`${base}/staff`, f); el.reset(); await reload(); }); }}>
-        <Field label="Name"><input name="name" required maxLength={80} className="field" /></Field><Field label="Email for sign-in"><input name="email" type="email" required className="field" /></Field><Field label="Starting password"><input name="password" type="text" minLength={10} maxLength={72} required className="field" /></Field><Field label="Role"><select name="role" defaultValue="waiter" className="field">{ROLES.filter((r) => role === 'owner' || !['owner', 'manager'].includes(r)).map((r) => <option key={r} value={r}>{roleName(r)}</option>)}</select></Field><button disabled={busy} className="btn">Add</button></form>
+        <Field label="Name"><input name="name" required maxLength={80} className="field" /></Field><Field label="Email for sign-in"><input name="email" type="email" required className="field" /></Field><Field label="Starting password"><input name="password" type="text" minLength={10} maxLength={72} required className="field" /></Field><Field label="Role"><select name="role" defaultValue="waiter" className="field">{ROLES.filter((r) => role === 'owner' || !['owner', 'manager'].includes(r)).map((r) => <option key={r} value={r} disabled={r === 'captain' && !captains}>{roleName(r)}{r === 'captain' && !captains && ' (Growth plan)'}</option>)}</select></Field><button disabled={busy} className="btn">Add</button></form>
       <Table head={['Name', 'Email', 'Role', '']}>{data?.staff.map((s) => <tr key={s.id}><td className="font-semibold">{s.name}{s.isYou && ' (you)'}</td><td>{s.email}</td><td>{roleName(s.role)}</td><td>{!s.isYou && <div className="flex gap-2"><button className="btn-sm-line" onClick={() => setReset(s)}>New password</button><button disabled={busy} className="btn-sm-line" onClick={() => { if (confirm(`Remove ${s.name}? They will be signed out now.`)) void act(async () => { await request(`${base}/staff/${s.id}/remove`, {}); await reload(); }); }}>Remove</button></div>}</td></tr>)}</Table>
       {reset && <Modal title={`New password for ${reset.name}`} onClose={() => setReset(null)}><form autoComplete="off" className="space-y-4" onSubmit={(e) => { const f = form(e); void act(async () => { await request(`${base}/staff/${reset.id}/password`, f); say(`Password set. ${reset.name} must sign in again.`); setReset(null); }); }}><Field label="New password, at least 10 characters"><input name="password" required minLength={10} maxLength={72} className="field" /></Field><button disabled={busy} className="btn w-full">Set password</button></form></Modal>}
     </Page>
