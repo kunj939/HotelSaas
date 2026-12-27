@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
 import { notFound } from 'next/navigation';
-import { formatPaise, normaliseMobile } from '@tablebloom/shared';
+import { type Design, formatPaise, normaliseMobile } from '@tablebloom/shared';
 import { FoodMark } from '@/components/FoodMark';
+import { media, RestaurantSite } from '@/components/RestaurantLook';
 import type { Menu } from '@/lib/client';
 
-interface Site extends Menu { restaurant: { name: string; city: string | null; address: string | null; phone: string | null; about: string; hours: string }; ordering: boolean }
+interface Site extends Menu { restaurant: { name: string; city: string | null; address: string | null; phone: string | null; about: string; hours: string }; design: Design | null; ordering: boolean }
 type Props = { params: Promise<{ slug: string }> };
 
 async function load(slug: string): Promise<Site> {
@@ -18,13 +19,15 @@ async function load(slug: string): Promise<Site> {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { restaurant: r } = await load((await params).slug);
-  return { title: { absolute: `${r.name}${r.city ? `, ${r.city}` : ''}: menu, address and hours` }, description: r.about || `Menu and contact details of ${r.name}.`, openGraph: { siteName: r.name } };
+  const { restaurant: r, design } = await load((await params).slug);
+  return { title: { absolute: `${r.name}${r.city ? `, ${r.city}` : ''}: menu, address and hours` }, description: r.about || `Menu and contact details of ${r.name}.`, openGraph: { siteName: r.name, ...(design?.hero ? { images: [media(design.hero)] } : {}) } };
 }
 
 export default async function RestaurantPage({ params }: Props) {
   const { slug } = await params;
-  const { restaurant: r, ordering, categories, items } = await load(slug);
+  const { restaurant: r, design, ordering, categories, items } = await load(slug);
+  const foot = <p className="mt-14 text-center text-sm text-muted">Website by <Link href="/" className="ml-1 inline-flex min-h-11 items-center align-middle"><Logo className="text-lg" /></Link></p>;
+  if (design) return <RestaurantSite design={design} info={r} menu={{ categories, items }} orderAt={ordering ? `/order/${encodeURIComponent(slug)}` : undefined} foot={foot} />;
   const mobile = normaliseMobile(r.phone ?? ''), hasMobile = /^[6-9]\d{9}$/.test(mobile);
   const place = [r.address, r.address?.includes(r.city ?? '') ? '' : r.city].filter(Boolean).join(', ');
   return (

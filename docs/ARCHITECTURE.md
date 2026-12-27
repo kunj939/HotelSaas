@@ -30,7 +30,7 @@ NestJS was considered. Its structure costs more than it returns at this size.
 | `platform/apps/web` | Website, sandbox, restaurant app (`/app`), team screen (`/admin`) and guest menu (`/t/<code>`) |
 | `platform/e2e` | Full-stack browser check |
 
-In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `pulse.ts` holds the day's figures for Service Pulse; its rules for states, alerts and explanations are in `apps/web/src/lib/pulse.ts`. `admin.ts` is for TableBloom's own team, and `plans.ts` for plan prices and subscriptions. `http.ts` checks membership and permission for all of them.
+In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `pulse.ts` holds the day's figures for Service Pulse; its rules for states, alerts and explanations are in `apps/web/src/lib/pulse.ts`. `launchpad.ts` holds setup: profile, menu drafts, pictures, designs, practice orders and going live; `extract.ts` is the only file that talks to the menu-reading AI. `admin.ts` is for TableBloom's own team, and `plans.ts` for plan prices and subscriptions. `http.ts` checks membership and permission for all of them.
 
 ## Rules
 
@@ -50,6 +50,15 @@ Screens ask `GET /live?since=<version>` every two seconds. If anything changed t
 
 `public/sw.js` stores the app's files so `/app` opens without internet; it never stores API answers. The menu and settings are kept in the browser. An offline bill is saved in local storage with an operation ID, printed with a temporary number, and sent to `POST /offline-bills`, which stores it once and gives the final number. The server accepts the price the guest paid and records an audit entry if it differs from the menu.
 
+## Launchpad
+
+- **Drafts.** Files and dishes wait in `menu_imports` and `menu_import_files`. Nothing reaches the menu until the owner publishes, and the server refuses while a dish still has a problem. The rules are in `packages/shared/src/launch.ts`, used by both sides.
+- **Reading.** A file is saved first and read after the answer is sent, so the screen can be closed. The highest possible cost is reserved before each call and corrected afterwards. A file left half-read by a restart can be tried again.
+- **Never guessed.** A price or type the menu does not show stays empty. Printed tax notes are shown to the owner, not applied.
+- **Pictures** are in PostgreSQL, because the disk on Render is temporary. Uploads are checked by their contents, not their name. Menu files can be opened only by that restaurant's managers and are deleted on publish; logos and food photos are public.
+- **One design source.** `components/RestaurantLook.tsx` draws the website, the guest menu and the preview.
+- **Practice orders** are normal visits marked `practice`. They make no bill, sale, customer, points or stock change.
+
 ## Still planned
 
-- **Files:** S3-compatible storage behind a small interface.
+- **Files:** S3-compatible storage behind a small interface, once pictures make the database large.

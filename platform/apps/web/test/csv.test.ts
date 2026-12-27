@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readCsv } from '../src/components/app/Office';
+import { readCsv } from '@tablebloom/shared';
 import { rupees, toPaise } from '../src/lib/client';
 
 it('reads Excel CSV with quotes, commas, a byte-order mark and blank lines', () => {

@@ -26,7 +26,7 @@ const dayName = (date: string) => new Date(date + 'T00:00:00').toLocaleDateStrin
 function useNow(every: number) { const [now, set] = useState(Date.now); useEffect(() => { const t = setInterval(() => set(Date.now()), every); return () => clearInterval(t); }, [every]); return now; }
 
 export function Pulse() {
-  const { base, live, offline, bills } = useApp();
+  const { base, live, offline, bills, settings, role, go } = useApp();
   const { data, error, reload } = useLoad<PulseData>(`${base}/pulse`);
   const [seat, setSeat] = useState<Seat | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export function Pulse() {
           <div><h1 className="text-[28px] leading-tight md:text-[32px]">Service Pulse</h1>{data && <p className="mt-1 text-muted">{new Date(data.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}</div>
           <Sync />
         </header>
+        {settings.launched === false && can(role, 'manage') && <section aria-label="Setup" className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl border border-[#ebe5dc] bg-white p-5"><div><h2 className="text-lg">Finish setting up your restaurant</h2><p className="mt-0.5 text-muted">Import your menu, choose a design, test your table codes and go live.</p></div><button className="btn-sm" onClick={() => go('launch')}>Open Launchpad</button></section>}
         <Overview data={data} error={error} places={places} retry={reload} />
         <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,390px)_minmax(0,1fr)]">
           <ActionCenter list={list} ready={!!live} places={places} open={setOpen} enter={enter} reload={reload} />
@@ -70,7 +71,7 @@ function Sync() {
 
 function Overview({ data: p, error, places, retry }: { data: PulseData | null; error: string; places: Spot[]; retry: () => void }) {
   const { settings, live } = useApp();
-  const open = places.filter((s) => s.check), due = open.reduce((n, s) => n + billTotals(s.value, 0, settings.taxBp).total, 0), unpaid = open.filter((s) => s.value > 0).length;
+  const open = places.filter((s) => s.check && !s.check.practice), due = open.reduce((n, s) => n + billTotals(s.value, 0, settings.taxBp).total, 0), unpaid = open.filter((s) => s.value > 0).length;
   const tables = places.filter((s) => s.table), used = tables.filter((s) => s.check).length;
   const orders = live?.orders ?? [], toAccept = orders.filter((o) => o.status === 'pending').length, cooking = orders.filter((o) => o.status === 'accepted' && o.items.some((i) => i.status === 'new' || i.status === 'preparing')).length;
   const b = p?.before, day = p ? weekdayOf(p.comparedWith) : '', average = p && p.today.bills ? p.today.collected / p.today.bills : null, averageBefore = b?.bills ? b.collected / b.bills : undefined;

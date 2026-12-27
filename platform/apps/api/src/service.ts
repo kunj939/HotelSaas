@@ -90,7 +90,7 @@ async function advance(c: Scope, orderId: string, station: string | null, to: ke
   await c.t.query('UPDATE order_items SET status=$2 WHERE id=ANY($1::uuid[])', [items.map((i) => i.id), to]);
   if (allows(c.outlet, 'advanced_inventory')) await c.t.query(
     `INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,order_item_id,user_id)
-     SELECT $1,$2,r.ingredient_id,'used',-(r.quantity*i.quantity),i.id,$4 FROM order_items i JOIN recipes r ON r.menu_item_id=i.menu_item_id WHERE i.id=ANY($3::uuid[])
+     SELECT $1,$2,r.ingredient_id,'used',-(r.quantity*i.quantity),i.id,$4 FROM order_items i JOIN recipes r ON r.menu_item_id=i.menu_item_id WHERE i.id=ANY($3::uuid[]) AND NOT EXISTS (SELECT 1 FROM orders o JOIN checks k ON k.id=o.check_id WHERE o.id=i.order_id AND k.practice)
      ON CONFLICT (order_item_id,ingredient_id) DO NOTHING`, [c.org, c.outlet.id, items.filter((i) => i.status === 'new').map((i) => i.id), c.userId]);
   await event(c, `kitchen.${to}`, orderId);
 }
@@ -155,7 +155,7 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     // Changes when the menu does, so a screen knows to load it again.
     const menu = (await q(`SELECT coalesce((SELECT id FROM order_events WHERE outlet_id=$1 AND type LIKE 'menu.%' ORDER BY id DESC LIMIT 1),0)::text AS v`))[0].v;
     const tables = await q(`SELECT id,name,floor,seats,assist,CASE WHEN assist IS NOT NULL THEN (SELECT max(v.at) FROM order_events v WHERE v.outlet_id=$1 AND v.ref=restaurant_tables.id AND v.type='table.assist') END AS "assistAt" FROM restaurant_tables WHERE outlet_id=$1 AND archived_at IS NULL ORDER BY floor,length(name),name`);
-    const checks = await q(`SELECT c.id,c.table_id AS "tableId",t.name AS "tableName",c.channel,c.guest_name AS "guestName",c.guest_phone AS "guestPhone",c.address,c.opened_at AS "openedAt",c.status
+    const checks = await q(`SELECT c.id,c.table_id AS "tableId",t.name AS "tableName",c.channel,c.guest_name AS "guestName",c.guest_phone AS "guestPhone",c.address,c.opened_at AS "openedAt",c.status,c.practice
       FROM checks c LEFT JOIN restaurant_tables t ON t.id=c.table_id WHERE c.outlet_id=$1 AND (c.status='open' OR EXISTS (
         SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.check_id=c.id AND o.status='accepted' AND o.created_at>now()-interval '1 day' AND i.status IN ('new','preparing','ready')))`);
     const orders = (await c.t.query(`SELECT o.id,o.check_id AS "checkId",o.kot_no AS "kotNo",o.source,o.status,o.note,o.created_at AS "createdAt",e.accepted AS "acceptedAt",e.ready AS "readyAt",e.served AS "servedAt",u.full_name AS "by",
@@ -194,10 +194,11 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
   });
   on('POST', '/checks/:id/move', 'order', z.object({ tableId: uuid }), async (c) => {
     if (!(await c.t.query('SELECT 1 FROM restaurant_tables WHERE id=$1 AND outlet_id=$2 AND archived_at IS NULL FOR UPDATE', [c.body.tableId, c.outlet.id])).rowCount) throw new ApiError(404, 'Table not found');
-    const from = (await c.t.query(`SELECT id FROM checks WHERE id=$1 AND outlet_id=$2 AND status='open' AND channel='dine_in' FOR UPDATE`, [c.params.id, c.outlet.id])).rows[0];
+    const from = (await c.t.query(`SELECT id,practice FROM checks WHERE id=$1 AND outlet_id=$2 AND status='open' AND channel='dine_in' FOR UPDATE`, [c.params.id, c.outlet.id])).rows[0];
     if (!from) throw new ApiError(409, 'This bill is already closed.');
-    const target = (await c.t.query(`SELECT id FROM checks WHERE table_id=$1 AND status='open' FOR UPDATE`, [c.body.tableId])).rows[0];
+    const target = (await c.t.query(`SELECT id,practice FROM checks WHERE table_id=$1 AND status='open' FOR UPDATE`, [c.body.tableId])).rows[0];
     if (target?.id === from.id) return { ok: true };
+    if (target && target.practice !== from.practice) throw new ApiError(409, 'A practice order cannot share a bill with real guests.');
     if (target) { // Merge: both tables' orders end up on one bill.
       await c.t.query('UPDATE orders SET check_id=$2 WHERE check_id=$1', [from.id, target.id]);
       await c.t.query(`UPDATE checks SET status='void',closed_at=now() WHERE id=$1`, [from.id]);
@@ -231,7 +232,7 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     const b = c.body;
     const check = (await c.t.query(`SELECT c.*,t.name AS table_name FROM checks c LEFT JOIN restaurant_tables t ON t.id=c.table_id WHERE c.id=$1 AND c.outlet_id=$2 FOR UPDATE OF c`, [c.params.id, c.outlet.id])).rows[0];
     if (!check) throw new ApiError(404, 'Not found');
-    if (check.status !== 'open') {
+    if (check.status !== 'open' && !(check.practice && check.status === 'closed')) {
       const same = (await c.t.query(`SELECT ${INVOICE} FROM invoices WHERE check_id=$1 AND operation_id=$2`, [check.id, b.operationId])).rows[0];
       if (same) return { invoice: same, duplicate: true };
       throw new ApiError(409, 'This bill is already closed.');
@@ -249,6 +250,19 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     if (t.total !== b.expectedTotalPaise) throw new ApiError(409, 'The bill changed while you were billing. Check the new total and try again.');
     if (b.payments.reduce((n, p) => n + p.amountPaise, 0) !== t.total) throw new ApiError(400, 'Payments must add up to the bill total.');
 
+    if (check.practice) {
+      // The same checks as a real bill, and then nothing is stored: no number, payment, customer or points.
+      if (b.points) throw new ApiError(400, 'Points cannot be used on a practice order.');
+      if (check.status === 'open') {
+        await c.t.query(`UPDATE checks SET status='closed',closed_at=now() WHERE id=$1`, [check.id]);
+        await c.t.query('UPDATE restaurant_tables SET assist=NULL WHERE id=$1', [check.table_id]);
+        await audit(c, 'practice.finish', { check: check.id }); await event(c, 'check.settled', check.id);
+      }
+      const o = c.outlet, { subtotal, discount, cgst, sgst, roundOff, total } = t;
+      return { invoice: { id: check.id, number: 'PRACTICE', date: await businessDate(c), createdAt: new Date().toISOString(), subtotal, discount, cgst, sgst, roundOff, total, status: 'issued', cancelReason: null, offlineRef: null, practice: true,
+        payments: b.payments.map((p) => ({ mode: p.mode, amount: p.amountPaise })),
+        snapshot: { restaurant: { name: o.name, address: o.address, phone: o.phone, gstin: o.gstin }, taxBp: o.tax_bp, table: check.table_name, channel: check.channel, guest: { name: null, phone: null, address: null }, cashier: c.user.fullName, lines: items } } };
+    }
     return { invoice: await issue(c, { check, items, t, points: b.points, payments: b.payments, name: b.guest?.name || check.guest_name, phone: b.guest?.phone || check.guest_phone, operationId: b.operationId, date: await businessDate(c) }) };
   });
 
@@ -326,15 +340,20 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
       return fn({ t, org: q.organization_id, outlet, userId: null, table });
     });
   }
-  app.get('/v1/public/tables/:token', (req) => atTable(req, async (c) => ({
-    restaurant: { name: c.outlet.name, city: c.outlet.city, taxBp: c.outlet.tax_bp }, table: c.table.name, ordering: c.outlet.qr_ordering, ...(await readMenu(c, true)),
-  })));
+  /** A practice order works even while phone ordering is still off. */
+  const practising = async (c: Scope, table: string) => !!(await c.t.query(`SELECT 1 FROM checks WHERE table_id=$1 AND status='open' AND practice`, [table])).rowCount;
+  app.get('/v1/public/tables/:token', (req) => atTable(req, async (c) => {
+    const practice = await practising(c, c.table.id);
+    // Shows the owner which printed codes have been tested. Written at most once a minute.
+    await c.t.query(`UPDATE qr_codes SET opened_at=now() WHERE table_id=$1 AND (opened_at IS NULL OR opened_at<now()-interval '1 minute')`, [c.table.id]);
+    return { restaurant: { name: c.outlet.name, city: c.outlet.city, taxBp: c.outlet.tax_bp }, design: c.outlet.design, table: c.table.name, practice, ordering: c.outlet.qr_ordering || practice, ...(await readMenu(c, true)) };
+  }));
   app.post('/v1/public/tables/:token/orders', async (req) => {
     const b = parse(z.object({ operationId, lines: lines.max(30, 'Order up to 30 different dishes at a time'), note: z.string().trim().max(300).default(''),
       guest: z.object({ name: text('your name', 80), phone: mobile.refine((v) => v !== '', 'Enter a 10-digit mobile number') }).optional() }), req.body);
     await rateLimit(db, cfg, 'guest-order', `${(req.params as { token: string }).token}`, 20, 60);
     return atTable(req, async (c) => {
-      if (!c.outlet.qr_ordering) throw new ApiError(403, 'Phone ordering is paused. Please order with the staff.');
+      if (!c.outlet.qr_ordering && !(await practising(c, c.table.id))) throw new ApiError(403, 'Phone ordering is paused. Please order with the staff.');
       await c.t.query('SELECT 1 FROM restaurant_tables WHERE id=$1 FOR UPDATE', [c.table.id]);
       const waiting = (await c.t.query(`SELECT count(*)::int AS n FROM orders o JOIN checks k ON k.id=o.check_id WHERE k.table_id=$1 AND k.status='open' AND o.status='pending' AND o.operation_id<>$2`, [c.table.id, b.operationId])).rows[0].n;
       if (waiting >= 3) throw new ApiError(429, 'The staff still have to confirm your earlier orders. Please wait a moment.');
@@ -358,6 +377,7 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
   });
   async function feedback(c: Scope, id: string, body: unknown) {
       const b = parse(z.object({ rating: z.number().int().min(1).max(5), comment: z.string().trim().max(500).default('') }), body);
+      if ((await c.t.query('SELECT 1 FROM orders o JOIN checks k ON k.id=o.check_id WHERE o.id=$1 AND k.practice', [parse(uuid, id)])).rowCount) throw new ApiError(409, 'This was a practice order, so feedback is not kept.');
       const r = await c.t.query(`INSERT INTO feedback(organization_id,outlet_id,order_id,rating,comment) SELECT $1,$2,id,$4,$5 FROM orders WHERE id=$3 AND outlet_id=$2 AND status='accepted' ON CONFLICT (order_id) DO NOTHING`, [c.org, c.outlet.id, parse(uuid, id), b.rating, b.comment]);
       if (!r.rowCount) throw new ApiError(409, 'Feedback was already sent for this order.');
       return { ok: true };
@@ -367,7 +387,7 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
   // The feedback code on a table. It belongs to the latest visit there: one answer per visit, until two hours after the bill.
   async function visitAt(c: Scope & { table: { id: string } }) {
     return (await c.t.query(`SELECT o.id,EXISTS (SELECT 1 FROM feedback f JOIN orders x ON x.id=f.order_id WHERE x.check_id=k.id) AS rated FROM orders o JOIN checks k ON k.id=o.check_id
-      WHERE k.table_id=$1 AND k.status<>'void' AND o.status='accepted' AND (k.closed_at IS NULL OR k.closed_at>now()-interval '2 hours') ORDER BY k.opened_at DESC,o.created_at DESC LIMIT 1`, [c.table.id])).rows[0] as { id: string; rated: boolean } | undefined;
+      WHERE k.table_id=$1 AND k.status<>'void' AND NOT k.practice AND o.status='accepted' AND (k.closed_at IS NULL OR k.closed_at>now()-interval '2 hours') ORDER BY k.opened_at DESC,o.created_at DESC LIMIT 1`, [c.table.id])).rows[0] as { id: string; rated: boolean } | undefined;
   }
   app.get('/v1/public/tables/:token/feedback', (req) => atTable(req, async (c) => {
     const v = await visitAt(c);
@@ -406,7 +426,7 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     });
   }
   app.get('/v1/public/order/:slug', (req) => atLink(req, async (c) => ({
-    restaurant: { name: c.outlet.name, city: c.outlet.city, taxBp: c.outlet.tax_bp, phone: c.outlet.phone }, online: { delivery: c.delivery }, ordering: true, ...(await readMenu(c, true)),
+    restaurant: { name: c.outlet.name, city: c.outlet.city, taxBp: c.outlet.tax_bp, phone: c.outlet.phone }, design: c.outlet.design, online: { delivery: c.delivery }, ordering: true, ...(await readMenu(c, true)),
   })));
   app.post('/v1/public/order/:slug/orders', async (req) => {
     const b = parse(z.object({

@@ -25,7 +25,7 @@ const importRow = z.object({
 export const newPassword = z.string().min(10, 'Use a password of at least 10 characters').max(72);
 const email = z.string().trim().toLowerCase().pipe(z.email('Enter a valid email'));
 
-const MENU_ITEM = `id, category_id AS "categoryId", name, description, food_type AS "foodType", price_paise AS "pricePaise", variants, addons, station, available`;
+const MENU_ITEM = `id, category_id AS "categoryId", name, description, food_type AS "foodType", price_paise AS "pricePaise", variants, addons, station, available, photo_id AS photo`;
 export async function readMenu(c: Scope, availableOnly = false) {
   const categories = (await c.t.query('SELECT id,name FROM menu_categories WHERE outlet_id=$1 ORDER BY position,name', [c.outlet.id])).rows;
   const items = (await c.t.query(`SELECT ${MENU_ITEM} FROM menu_items WHERE outlet_id=$1 AND archived_at IS NULL ${availableOnly ? 'AND available' : ''} ORDER BY name`, [c.outlet.id])).rows;
@@ -129,11 +129,14 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
   });
   // A new code makes every printed copy of the old one stop working.
   on('POST', '/tables/:id/new-code', 'manage', null, async (c) => {
-    await c.t.query('UPDATE qr_codes SET token=$1 WHERE table_id=$2 AND outlet_id=$3', [randomBytes(18).toString('base64url'), c.params.id, c.outlet.id]);
+    await c.t.query('UPDATE qr_codes SET token=$1,opened_at=NULL WHERE table_id=$2 AND outlet_id=$3', [randomBytes(18).toString('base64url'), c.params.id, c.outlet.id]);
     await audit(c, 'table.new-code', { table: c.params.id }); return { ok: true };
   });
 
-  on('GET', '/settings', null, null, async ({ outlet: o }) => ({ name: o.name, city: o.city, address: o.address, phone: o.phone, gstin: o.gstin, taxBp: o.tax_bp, qrOrdering: o.qr_ordering, billPrefix: o.bill_prefix, receiptMm: o.receipt_mm, loyaltyBp: o.loyalty_bp, timezone: o.timezone, plan: o.plan ?? 'basic' }));
+  on('GET', '/settings', null, null, async ({ t, outlet: o }) => ({ design: o.design,
+    // A restaurant that already bills guests needs no setup reminder.
+    launched: (await t.query('SELECT launched_at IS NOT NULL OR EXISTS (SELECT 1 FROM invoices WHERE outlet_id=$1) AS yes FROM outlets WHERE id=$1', [o.id])).rows[0].yes,
+     name: o.name, city: o.city, address: o.address, phone: o.phone, gstin: o.gstin, taxBp: o.tax_bp, qrOrdering: o.qr_ordering, billPrefix: o.bill_prefix, receiptMm: o.receipt_mm, loyaltyBp: o.loyalty_bp, timezone: o.timezone, plan: o.plan ?? 'basic' }));
   on('POST', '/settings', 'manage', z.object({
     name: text('a restaurant name', 120), address: z.string().trim().max(300), phone: z.string().trim().max(30),
     gstin: z.string().trim().toUpperCase().refine((v) => v === '' || /^[0-9]{2}[A-Z0-9]{13}$/.test(v), 'GSTIN must be 15 letters and numbers'),

@@ -9,6 +9,7 @@ import { adminRoutes } from './admin';
 import { alertDemo } from './alert';
 import { demoRoutes } from './demo';
 import { growthRoutes } from './growth';
+import { launchpadRoutes } from './launchpad';
 import { officeRoutes } from './office';
 import { paymentRoutes, PAYU_RETURN } from './payments';
 import { planRoutes } from './plans';
@@ -140,5 +141,6 @@ export function buildApp(cfg: Config, db: Db) {
   officeRoutes(app, db);
   growthRoutes(app, db);
   pulseRoutes(app, db);
+  launchpadRoutes(app, db, cfg);
   return app;
 }

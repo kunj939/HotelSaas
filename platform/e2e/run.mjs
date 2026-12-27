@@ -1,10 +1,10 @@
 // Full-stack browser check: Chrome, the built website, the built API and a throwaway PostgreSQL.
 // Build first with API_ORIGIN=http://127.0.0.1:4100, then:
-//   node e2e/run.mjs        env: SHOTS=<folder for screenshots>
+//   node e2e/run.mjs        env: SHOTS=<folder for screenshots>, ONLY=<pattern> to run some checks by name
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -12,6 +12,7 @@ import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import { chromium } from 'playwright-core';
+import { dish, MENU, standIn } from '../apps/api/test/claude-standin.mjs';
 
 const root = path.join(import.meta.dirname, '..');
 const shots = process.env.SHOTS;
@@ -31,7 +32,7 @@ const payu = createServer(async (req, res) => {
   if (req.url.startsWith('/settle')) { const q = new URL(req.url, PAYU).searchParams; payments.get(f.txnid).status = q.get('as'); res.statusCode = 307; res.setHeader('location', q.get('to')); return res.end(); }
   res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ status: 1, transaction_details: { [f.var1]: payments.get(f.var1) } }));
 });
-let server, dir, browser, db;
+let server, dir, browser, db, reader;
 
 const start = (args, cwd, env) => {
   const p = spawn(process.execPath, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -49,7 +50,9 @@ async function up(url, p) {
 }
 // At most five checks at once: more browsers than that slow a laptop until pages time out.
 let free = 5, pictures = Promise.resolve(); const queue = [];
+const only = process.env.ONLY && new RegExp(process.env.ONLY);
 async function check(name, fn) {
+  if (only && !only.test(name)) return;
   if (free > 0) free--; else await new Promise((r) => queue.push(r));
   try { await run(name, fn); } finally { const next = queue.shift(); if (next) next(); else free++; }
 }
@@ -75,7 +78,7 @@ async function page(width, fn, height = 900, expected) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`); });
-  try { await fn(p); assert.deepEqual(errors.filter((e) => !expected?.test(e)), [], 'browser errors'); } finally { await ctx.close(); }
+  try { await fn(p); assert.deepEqual(errors.filter((e) => !expected?.test(e)), [], 'browser errors'); } catch (e) { if (shots) await p.screenshot({ path: path.join(shots, `failed-${width}.png`) }).catch(() => {}); throw e; } finally { await ctx.close(); }
 }
 
 try {
@@ -84,7 +87,9 @@ try {
   await server.initialise(); await server.start();
   const boot = new pg.Client(`postgres://postgres:postgres@127.0.0.1:${PG}/postgres`);
   await boot.connect(); await boot.query(`CREATE ROLE tb LOGIN PASSWORD 'tb'`); await boot.query('CREATE DATABASE tb OWNER tb'); await boot.end();
-  const env = { NODE_ENV: 'production', DATABASE_URL: `postgres://tb:tb@127.0.0.1:${PG}/tb`, APP_SECRET: 'e2e-only-'.repeat(5), WEB_ORIGINS: WEB, PORT: '4100', PAYU_KEY: 'e2e', PAYU_SALT: 'e2e-salt', PAYU_MODE: 'live', PAYU_STANDIN_URL: PAYU };
+  const env = { NODE_ENV: 'production', DATABASE_URL: `postgres://tb:tb@127.0.0.1:${PG}/tb`, APP_SECRET: 'e2e-only-'.repeat(5), WEB_ORIGINS: WEB, PORT: '4100', PAYU_KEY: 'e2e', PAYU_SALT: 'e2e-salt', PAYU_MODE: 'live', PAYU_STANDIN_URL: PAYU, ANTHROPIC_API_KEY: 'e2e-key', ANTHROPIC_STANDIN_URL: 'http://127.0.0.1:4198' };
+  // Reads nothing: it answers a photo with one fixed menu and a PDF with another.
+  reader = await standIn(4198, (body) => { const pdf = JSON.stringify(body.messages).includes('application/pdf'); return { json: pdf ? { tax_note: null, dishes: [dish('Filter Coffee', 50, { category: 'Drinks', page: 1 }), dish('Rajma Chawal', 165, { page: 2 })] } : MENU }; });
   await new Promise((ok) => payu.listen(4199, '127.0.0.1', ok));
   await finished(start(['dist/cli.js', 'migrate'], path.join(root, 'apps/api'), env));
   await finished(start(['dist/cli.js', 'seed-demo'], path.join(root, 'apps/api'), { ...env, NODE_ENV: 'development' }));
@@ -479,13 +484,14 @@ try {
     await owner.goto(/Guest menu, table 12: (\S+)/.exec(text)[1]); await hello(owner, 'Asha', '9000000002'); await owner.getByText('Paneer Lababdar').first().waitFor();
     await owner.goto(/Restaurant website: (\S+)/.exec(text)[1]); await owner.getByRole('heading', { level: 1, name: 'Bloom Bistro' }).waitFor();
   })));
-  await Promise.all([360, 768, 1280].map((w) => check(`every app screen fits at ${w}px`, () => page(w, async (p) => {
+  // The last two depend on each other, and on nothing the screens check does, so both groups run together.
+  await Promise.all([...[360, 768, 1280].map((w) => check(`every app screen fits at ${w}px`, () => page(w, async (p) => {
     // Measure only after the screen's own data has arrived. The live-update stream never ends, so it is not counted.
     let open = 0, last = Date.now(); const own = (r) => ['fetch', 'xhr'].includes(r.resourceType()) && !/stream|events/.test(r.url());
     p.on('request', (r) => { if (own(r)) { open++; last = Date.now(); } }); for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => { if (own(r)) { open--; last = Date.now(); } });
     const settled = async () => { await p.waitForTimeout(120); for (let i = 0; i < 100 && (open > 0 || Date.now() - last < 120); i++) await p.waitForTimeout(50); assert.ok(open <= 0, 'data must finish loading'); };
     await signIn(p, 'owner');
-    for (const v of ['Pulse', 'Kitchen', 'Bills', 'Reports', 'Menu', 'Stock', 'Customers', 'Expenses', 'Staff', 'Tables and QR', 'Settings', /^Tables$/]) {
+    for (const v of ['Pulse', 'Kitchen', 'Bills', 'Reports', 'Menu', 'Stock', 'Customers', 'Expenses', 'Staff', 'Tables and QR', 'Launchpad', 'Settings', /^Tables$/]) {
       await view(p, v); await settled();
       const fits = async (n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
       await fits(String(v));
@@ -498,7 +504,7 @@ try {
     if (w === 1280) { // An unsent order survives a reload.
       await p.reload(); await p.getByRole('button', { name: /^Table 3/ }).click(); await p.getByRole('button', { name: 'Send to kitchen, ₹60' }).waitFor();
     }
-  }))));
+  }))), (async () => {
   await check('team changes a price and a subscription; the website and payment page follow', () => page(1280, (team) => page(360, async (buyer) => {
     const fits = async (p, n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
     await buyer.goto(`${WEB}/pricing`); await buyer.getByText('₹2,499', { exact: true }).first().waitFor();
@@ -530,6 +536,65 @@ try {
     await buyer.reload(); await view(buyer, 'Stock'); await section('Suppliers').click(); await buyer.getByRole('button', { name: 'Add supplier' }).waitFor(); await view(buyer, 'Reports'); await section('Outlets').click(); await buyer.getByRole('button', { name: 'Add outlet' }).waitFor();
     await team.getByRole('button', { name: /^On trial/ }).click(); await row.waitFor({ state: 'detached' });
   })));
+  await check('Launchpad: a new restaurant goes from a menu photo and PDF to live', () => page(1280, (owner) => page(390, async (guest) => {
+    const q = async (sql) => { const c = new pg.Client(`postgres://postgres:postgres@127.0.0.1:${PG}/tb`); await c.connect(); try { return (await c.query(sql)).rows; } finally { await c.end(); } }, mine = "outlet_id=(SELECT id FROM outlets WHERE name LIKE 'E2E Cafe%' LIMIT 1)";
+    const step = async (n) => { await owner.getByRole('navigation', { name: 'Setup steps' }).getByRole('button', { name: n }).click(); }, title = (n) => owner.getByRole('heading', { level: 2, name: n }).waitFor();
+    const fits = async (n) => { for (const w of [360, 390, 430, 768, 1024, 1366, 1440, 1920]) { await owner.setViewportSize({ width: w, height: 900 }); await owner.waitForTimeout(60); assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${n} at ${w}`); if (w === 390 || w === 1440) await shot(owner, `launch-${n}-${w}`, { fullPage: w === 390 }); } await owner.setViewportSize({ width: 1280, height: 900 }); };
+    // A real picture and a real PDF, drawn here.
+    const paper = await owner.context().browser().newPage(); await paper.setContent('<body style="font:28px serif;padding:40px"><h1>E2E Cafe</h1><h2>Mains</h2><p>Rajma Chawal . . . 160</p><p>Kadhai Mushroom . . . 24?</p><p>Chef Special Thali</p><p>Mutton Rogan Josh . . . Half 260, Full 480</p>');
+    const photo = await paper.screenshot({ type: 'png' }), pdf = await paper.pdf({ format: 'A5' }); await paper.close();
+
+    await owner.goto(`${WEB}/login`); await owner.getByLabel('Email').fill('owner@e2e.test'); await owner.getByLabel('Password').fill('my-own-password'); await owner.getByRole('button', { name: 'Sign in' }).click(); await owner.waitForURL('**/app');
+    await owner.getByRole('region', { name: 'Setup' }).waitFor(); await shot(owner, 'launch-banner'); await owner.getByRole('button', { name: 'Open Launchpad' }).click(); await title('About your restaurant');
+    await owner.getByLabel('Restaurant type').selectOption({ index: 1 }); await owner.getByLabel('Address').fill('12 Sample Road'); await owner.getByLabel('City').fill('Jaipur'); await owner.getByLabel('Phone for guests').fill('9876500099'); await owner.getByLabel('Opening hours').fill('Every day, 9 am to 10 pm'); await owner.getByLabel('Number of tables').fill('12'); await fits('profile');
+    await owner.getByRole('button', { name: 'Save and continue' }).click(); await title('Bring in your menu');
+
+    await owner.getByLabel('Menu files').setInputFiles([{ name: 'menu.png', mimeType: 'image/png', buffer: photo }, { name: 'drinks.pdf', mimeType: 'application/pdf', buffer: pdf }]);
+    await owner.getByText('4 dishes found').waitFor(); await owner.getByText('2 dishes found').waitFor(); await owner.getByText('4 need your attention').waitFor(); await fits('import');
+    const sent = reader.asked.map((a) => JSON.stringify(a.body.messages)); assert.equal(sent.length, 2); assert.ok(sent.some((s) => s.includes('"image/jpeg"')) && sent.some((s) => s.includes('application/pdf')));
+    assert.ok(!sent.join().includes('E2E Cafe') && !sent.join().includes('owner@'), 'nothing about the restaurant is sent beside the file');
+    await owner.getByRole('button', { name: 'Review 6 dishes' }).click(); await title('Check every dish');
+    await owner.getByRole('region', { name: 'Original menu' }).getByRole('img').evaluate((i) => i.decode()); await owner.getByText('“GST 5% extra”').waitFor();
+    assert.equal(await owner.getByLabel('Price of Chef Special Thali').inputValue(), '', 'a missing price stays empty'); await fits('review');
+    await owner.getByLabel('File', { exact: true }).selectOption({ label: 'drinks.pdf' }); await owner.locator('iframe[title^="Original: drinks.pdf"]').waitFor(); await owner.waitForTimeout(600); await shot(owner, 'launch-review-pdf');
+    await owner.getByRole('button', { name: 'Publish menu' }).click(); await owner.getByRole('dialog', { name: 'Not ready to publish' }).getByRole('button', { name: 'Show what is left' }).click();
+    await owner.getByLabel('Price of Chef Special Thali').fill('320'); await owner.getByLabel('Price of Kadhai Mushroom').fill('245');
+    await owner.getByLabel('Price of Rajma Chawal').first().fill('170'); await owner.getByRole('listitem').filter({ hasText: 'Listed twice' }).last().getByRole('button', { name: 'More about Rajma Chawal' }).click(); await owner.getByRole('button', { name: 'Remove dish' }).click();
+    await owner.getByLabel('Select Filter Coffee').waitFor({ state: 'detached' }).catch(() => {}); await owner.getByRole('button', { name: /^All/ }).click(); await owner.getByLabel('Select Filter Coffee').check(); await owner.getByLabel('Category for selected dishes').fill('Hot drinks'); await owner.getByRole('button', { name: 'Set', exact: true }).click();
+    await owner.getByText('Draft saved').waitFor(); await owner.reload(); await title('Check every dish'); // everything typed is still there
+    assert.deepEqual(await Promise.all(['Price of Chef Special Thali', 'Price of Kadhai Mushroom', 'Price of Rajma Chawal', 'Category of Filter Coffee'].map((l) => owner.getByLabel(l).inputValue())), ['320', '245', '170', 'Hot drinks']);
+    assert.deepEqual(await q(`SELECT id FROM menu_items WHERE ${mine}`), [], 'a draft is not on the menu');
+    await owner.getByRole('button', { name: 'Publish menu' }).click(); const pub = owner.getByRole('dialog', { name: 'Publish menu' }); assert.ok(await pub.getByRole('button', { name: 'Publish now' }).isDisabled(), 'needs approval'); await shot(owner, 'launch-publish'); await pub.getByRole('checkbox').check(); await pub.getByRole('button', { name: 'Publish now' }).click(); await title('Choose how guests see you');
+    assert.deepEqual((await q(`SELECT name,price_paise::int p FROM menu_items WHERE ${mine} ORDER BY name`)).map((r) => [r.name, r.p]), [['Chef Special Thali', 32000], ['Filter Coffee', 5000], ['Kadhai Mushroom', 24500], ['Mutton Rogan Josh', 26000], ['Rajma Chawal', 17000]]);
+    assert.deepEqual(await q('SELECT id FROM menu_import_files'), [], 'uploaded files are deleted');
+
+    for (const n of ['Quick Service', 'Modern Cafe', 'Elegant Dining']) { await owner.getByRole('radio', { name: new RegExp(n) }).check(); for (const [b, k] of [['Website on a desktop', 'desktop'], ['Guest menu on a phone', 'phone']]) { await owner.getByRole('button', { name: b }).click(); await owner.getByRole('img', { name: `Preview on a ${k}: ${n}` }).getByText('Rajma Chawal').waitFor(); await shot(owner, `design-${n.split(' ')[0].toLowerCase()}-${k}`); } }
+    await owner.getByLabel('Brand colour').fill('#ffd400'); await owner.getByLabel('Main photo', { exact: true }).setInputFiles({ name: 'room.png', mimeType: 'image/png', buffer: photo }); await owner.getByLabel('Logo', { exact: true }).setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: photo }); await owner.getByRole('button', { name: 'Remove Logo' }).waitFor(); await owner.getByRole('button', { name: 'Remove Main photo' }).waitFor();
+    await owner.getByRole('button', { name: 'Use this design' }).click(); await owner.getByText('This design is in use').waitFor(); await fits('design');
+    await owner.getByRole('button', { name: /^Food photos/ }).click(); await owner.getByRole('dialog').getByLabel('Rajma Chawal', { exact: true }).setInputFiles({ name: 'rajma.png', mimeType: 'image/png', buffer: photo }); await owner.getByRole('dialog').getByRole('button', { name: 'Remove Rajma Chawal' }).waitFor(); await owner.getByRole('dialog').getByRole('button', { name: 'Close' }).click(); await owner.getByRole('button', { name: 'Food photos, 1 of 5' }).waitFor();
+
+    await owner.getByRole('button', { name: 'Continue' }).click(); await title('Print and test your table codes'); assert.equal(await owner.getByText('Not tested').count(), 12);
+    await owner.getByRole('button', { name: 'Test table 1', exact: true }).click(); const test = owner.getByRole('dialog', { name: 'Test table 1', exact: true }), old = await test.getByRole('link', { name: 'Open on this device' }).getAttribute('href');
+    await guest.goto(old); await guest.getByRole('heading', { level: 1, name: 'E2E Cafe' }).waitFor(); await guest.getByText('Table 1', { exact: true }).waitFor(); await shot(guest, 'guest-dining'); await test.getByText(/^Opened/).waitFor(); await test.getByRole('button', { name: 'Close' }).click();
+    const card = owner.waitForEvent('download'); await owner.getByRole('button', { name: 'Download card for table 1', exact: true }).click(); const png = await readFile(await (await card).path()); assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1240, 1748]); if (shots) await writeFile(path.join(shots, 'table-card.png'), png);
+    owner.once('dialog', (d) => void d.accept()); await owner.getByRole('button', { name: 'New code for table 1', exact: true }).click(); await owner.getByText('Table 1 has a new code').waitFor(); assert.equal(await owner.getByText('Not tested').count(), 12);
+    await guest.goto(old); await guest.getByText('This table code is not valid.').waitFor(); await fits('codes');
+    await owner.getByRole('button', { name: 'Print all cards' }).click(); assert.equal(await owner.locator('#print-area .qr-card svg').count(), 12); await owner.emulateMedia({ media: 'print' }); if (shots) await owner.locator('#print-area .qr-card').first().screenshot({ path: path.join(shots, 'table-card-print.png') }); await owner.emulateMedia({ media: null });
+
+    await step(/Launch/); await title('Before you go live'); const live = owner.getByRole('region', { name: 'Go live' }), go = live.getByRole('button', { name: 'Go live' }); assert.ok(await go.isDisabled());
+    for (const l of [/The pages look right/, /Every price is correct/, /Each card is on the right table/, /The slip printed clearly/]) { const box = owner.getByRole('checkbox', { name: l }); await box.click(); await owner.waitForFunction((s) => [...document.querySelectorAll('label')].some((x) => x.textContent.includes(s) && x.querySelector('input')?.checked), l.source); }
+    await owner.getByRole('button', { name: 'Start practice' }).click(); const trial = owner.getByRole('list', { name: 'Practice order' }); await trial.waitFor(); await fits('practice');
+    await guest.goto(await owner.getByRole('link', { name: 'Open here' }).getAttribute('href')); await guest.getByText('Practice order. Nothing is charged.').waitFor(); await hello(guest, 'Trial', '9000000044'); await guest.getByRole('button', { name: 'Add Rajma Chawal' }).click(); assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'guest menu'); await shot(guest, 'guest-practice', { fullPage: true }); await guest.getByRole('button', { name: /^Place order/ }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
+    await trial.getByRole('button', { name: 'Open Tables' }).click(); await owner.getByRole('region', { name: 'Guest orders' }).getByRole('button', { name: 'Accept' }).click(); await owner.getByRole('region', { name: 'Guest orders' }).waitFor({ state: 'detached' });
+    await view(owner, 'Kitchen'); await owner.getByText('Table 1 (practice)').waitFor(); await shot(owner, 'practice-kitchen'); for (const b of ['Start cooking', 'Mark ready', 'Mark served']) await owner.getByRole('button', { name: b }).click();
+    await view(owner, /^Tables$/); await owner.getByRole('button', { name: /^Table 1 .*practice/ }).click(); await owner.getByRole('button', { name: /^Bill ₹/ }).click(); await owner.getByRole('dialog').getByRole('button', { name: /^Record ₹/ }).click(); await owner.getByRole('heading', { name: 'Practice bill' }).waitFor(); await owner.getByText('Nothing was charged or saved').waitFor();
+    await owner.getByRole('button', { name: 'Print bill' }).click(); assert.match(await owner.locator('#print-area').textContent(), /PRACTICE\. NOT A BILL/); assert.deepEqual(await q(`SELECT id FROM invoices WHERE ${mine}`), [], 'practice makes no bill');
+    await view(owner, 'Launchpad'); await owner.getByText(/Table 1 finished a practice order/).waitFor(); await live.getByRole('checkbox', { name: /I am the owner/ }).check(); await fits('ready'); await go.click(); await live.getByText('You are live').waitFor(); await shot(owner, 'launch-live');
+    const site = await live.getByRole('link', { name: 'Open website' }).getAttribute('href'); await owner.goto(WEB + site); await owner.getByRole('heading', { level: 1, name: 'E2E Cafe' }).waitFor(); await owner.getByText('Kadhai Mushroom').waitFor(); await owner.getByText('₹245').waitFor(); // the same menu and design as the phone
+    for (const w of [360, 768, 1440]) { await owner.setViewportSize({ width: w, height: 900 }); assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `website at ${w}`); await shot(owner, `site-${w}`, { fullPage: true }); }
+    await owner.goto(`${WEB}/app`); await owner.getByRole('heading', { name: 'Service Pulse' }).waitFor(); await owner.getByRole('region', { name: 'Today' }).waitFor(); assert.equal(await owner.getByRole('region', { name: 'Setup' }).count(), 0, 'the setup note is gone');
+  }, 900, /status of 404/)));
+  })()]);
   await check('website still renders with the API down', () => page(1280, async (p) => {
     api.kill(); await new Promise((r) => setTimeout(r, 300));
     await p.goto(WEB); await p.getByRole('heading', { level: 1 }).waitFor();
@@ -537,7 +602,7 @@ try {
 } catch (e) {
   results.push([false, 'setup', String(e.stack ?? e).slice(0, 2000)]);
 } finally {
-  await browser?.close(); await db?.end().catch(() => {}); payu.closeAllConnections(); payu.close();
+  await browser?.close(); await db?.end().catch(() => {}); payu.closeAllConnections(); payu.close(); await reader?.close();
   for (const c of children) c.kill();
   await server?.stop();
   if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});

@@ -31,3 +31,6 @@ services:
         value: "1"
       - key: WEB_ORIGINS
         sync: false
+      # Optional: reads menu photos and PDFs in Launchpad. It costs money for each file; see docs/DEPLOYMENT.md.
+      - key: ANTHROPIC_API_KEY
+        sync: false

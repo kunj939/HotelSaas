@@ -13,7 +13,7 @@ import { KotSlip, Receipt } from './slips';
 import { ASSIST } from './useBell';
 
 export type Seat = { tableId?: string; checkId?: string; channel: Check['channel']; title: string; /** Opens the payment form at once. */ bill?: boolean };
-export const placeOf = (c?: Check) => (!c ? 'Order' : c.tableName ? `Table ${c.tableName}` : `${c.channel === 'delivery' ? 'Delivery' : 'Takeaway'}${c.guestName ? `, ${c.guestName}` : ''}`);
+export const placeOf = (c?: Check) => (!c ? 'Order' : c.tableName ? `Table ${c.tableName}${c.practice ? ' (practice)' : ''}` : `${c.channel === 'delivery' ? 'Delivery' : 'Takeaway'}${c.guestName ? `, ${c.guestName}` : ''}`);
 const activeItems = (orders: LiveOrder[]) => orders.filter((o) => o.status === 'accepted').flatMap((o) => o.items).filter((i) => i.status !== 'cancelled');
 const sum = (items: OrderItem[]) => items.reduce((n, i) => n + i.quantity * i.unitPaise, 0);
 
@@ -49,7 +49,7 @@ export function Floor() {
   const tables = live.tables.map((t) => ({ t, ...about(open.find((c) => c.tableId === t.id)) }));
   const counter = open.filter((c) => !c.tableId).map((c) => ({ c, ...about(c) }));
   const all = [...tables, ...counter], count = (s: State) => all.filter((x) => x.state === s).length;
-  const due = all.reduce((n, x) => n + x.total, 0);
+  const due = all.reduce((n, x) => n + (x.check?.practice ? 0 : x.total), 0);
   const shown = <T extends { state: State }>(list: T[]) => (only ? list.filter((x) => x.state === only) : list);
   const started = shown(counter).filter((x) => x.dishes > 0 || x.state !== 'waiting'); // the rest are the cards waiting for Accept
   const card = (key: string, title: string, x: ReturnType<typeof about>, go: Seat, extra: { seats?: number; assist?: string }) => {
@@ -57,7 +57,7 @@ export function Floor() {
     return (
       <button key={key} onClick={() => setSeat(go)} className={`flex min-h-24 flex-col rounded-xl border p-3.5 text-left transition-colors hover:border-ink ${x.check ? 'border-2' : ''} ${s.card}`}>
         <span className="flex w-full items-start justify-between gap-2"><span className={`text-lg leading-tight font-bold ${x.check ? '' : 'text-ink/75'}`}>{title}</span></span>
-        {extra.assist ? <span className="mt-1 self-start rounded-md bg-ink px-2 py-0.5 text-sm font-semibold text-white">{extra.assist}</span> : <span className="mt-1 flex items-center gap-1.5 text-sm font-medium"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${s.mark}`} />{s.label}</span>}
+        {extra.assist ? <span className="mt-1 self-start rounded-md bg-ink px-2 py-0.5 text-sm font-semibold text-white">{extra.assist}</span> : <span className="mt-1 flex items-center gap-1.5 text-sm font-medium"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${s.mark}`} />{s.label}{x.check?.practice && ', practice'}</span>}
         <span className="mt-auto flex w-full items-end justify-between gap-2 pt-3">{x.check
           ? <>{x.state === 'waiting' && !x.dishes ? <span className="text-sm text-muted">Accept it above</span> : <span><span className="block text-lg leading-none font-bold">{rupees(x.total)}</span><span className="mt-1 block text-xs text-muted">{x.dishes} {x.dishes === 1 ? 'dish' : 'dishes'}</span></span>}<span className="text-sm text-muted">{ago(x.check.openedAt)}</span></>
           : <span className="text-sm text-muted">{extra.seats} {extra.seats === 1 ? 'seat' : 'seats'}</span>}</span>
@@ -172,8 +172,8 @@ export function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   });
 
   if (done) {
-    return <Page title={`Bill ${done.number}`} action={<div className="flex gap-2"><button className="btn-sm" onClick={() => print(<Receipt v={done} />)}>Print bill</button><button className="btn-sm-line" onClick={back}>Back to tables</button></div>}>
-      <p className="mb-5 text-lg font-semibold text-ok">Payment of {rupees(done.total)} recorded.</p><div className="mb-6"><SendBill v={done} /></div><div className="slip-preview"><Receipt v={done} /></div></Page>;
+    return <Page title={done.practice ? 'Practice bill' : `Bill ${done.number}`} action={<div className="flex gap-2"><button className="btn-sm" onClick={() => print(<Receipt v={done} />)}>Print bill</button><button className="btn-sm-line" onClick={back}>Back to tables</button></div>}>
+      <p className="mb-5 text-lg font-semibold text-ok">{done.practice ? `Practice finished. Nothing was charged or saved, and ${rupees(done.total)} is not in your sales.` : `Payment of ${rupees(done.total)} recorded.`}</p>{!done.practice && <div className="mb-6"><SendBill v={done} /></div>}<div className="slip-preview"><Receipt v={done} /></div></Page>;
   }
   const counts = new Map<string, number>();
   for (const l of draft.lines) counts.set(l.itemId, (counts.get(l.itemId) ?? 0) + l.quantity);

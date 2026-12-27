@@ -19,6 +19,15 @@ const schema = z.object({
   PAYU_MERCHANT_NAME: z.string().trim().max(80).default(''),
   /** Only for automated tests: a stand-in for PayU. */
   PAYU_STANDIN_URL: z.string().default(''),
+  /** Reads menu photos and PDFs for Restaurant Launchpad. Off until the key is set; CSV import always works. */
+  ANTHROPIC_API_KEY: z.string().trim().default(''),
+  MENU_AI_MODEL: z.string().trim().default('').transform((v) => v || 'claude-opus-5-6'),
+  /** Files one restaurant can have read in a day. */
+  MENU_AI_FILES_PER_DAY: z.coerce.number().int().min(0).max(1000).default(20),
+  /** The most TableBloom spends on reading menus in a calendar month, for all restaurants together, in US dollars. */
+  MENU_AI_MONTHLY_USD: z.coerce.number().min(0).max(10_000).default(20),
+  /** Only for automated tests: a stand-in for the Claude API. */
+  ANTHROPIC_STANDIN_URL: z.string().default(''),
   /** WhatsApp alert for demo requests. Off until the token, phone ID and receiving number are all set. */
   WHATSAPP_TOKEN: z.string().trim().default(''),
   WHATSAPP_PHONE_ID: z.string().trim().default(''),

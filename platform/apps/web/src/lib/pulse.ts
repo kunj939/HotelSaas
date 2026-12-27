@@ -32,7 +32,7 @@ export interface Alert { id: string; severity: Severity; title: string; reason: 
 const CALLS = { waiter: 'wants a waiter', water: 'wants water', bill: 'wants the bill' };
 const RANK = { high: 0, medium: 1, low: 2 };
 const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-export const placeName = (c?: Check) => (!c ? 'Order' : c.tableName ? `Table ${c.tableName}` : `${c.channel === 'delivery' ? 'Delivery' : 'Takeaway'}${c.guestName ? `, ${c.guestName}` : ''}`);
+export const placeName = (c?: Check) => (!c ? 'Order' : c.tableName ? `Table ${c.tableName}${c.practice ? ' (practice)' : ''}` : `${c.channel === 'delivery' ? 'Delivery' : 'Takeaway'}${c.guestName ? `, ${c.guestName}` : ''}`);
 
 export function alerts({ live, pulse, unsent, now }: { live: Live; pulse: PulseData | null; unsent: number; now: number }): Alert[] {
   const out: Alert[] = [];

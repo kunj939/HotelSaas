@@ -8,13 +8,14 @@ export function Receipt({ v, copy }: { v: Invoice; copy?: boolean }) {
   return (
     <div className="slip">
       {copy && <p className="text-center font-bold">DUPLICATE COPY</p>}
+      {v.practice && <p className="text-center font-bold">PRACTICE. NOT A BILL.</p>}
       {v.status === 'cancelled' && <p className="text-center font-bold">CANCELLED BILL</p>}
       <p className="text-center text-[1.35em] font-bold">{s.restaurant.name}</p>
       {s.restaurant.address && <p className="text-center">{s.restaurant.address}</p>}
       {s.restaurant.phone && <p className="text-center">Phone {s.restaurant.phone}</p>}
       {s.restaurant.gstin && <p className="text-center">GSTIN {s.restaurant.gstin}</p>}
       <Rule />
-      <Row a={`Bill ${v.number}`} b={s.table ? `Table ${s.table}` : s.channel === 'delivery' ? 'Delivery' : 'Takeaway'} />
+      <Row a={v.practice ? 'No bill number' : `Bill ${v.number}`} b={s.table ? `Table ${s.table}` : s.channel === 'delivery' ? 'Delivery' : 'Takeaway'} />
       {v.offlineRef && <p>{v.number === v.offlineRef ? 'Offline number. The final bill number follows.' : `Offline number ${v.offlineRef}`}</p>}
       <p>{new Date(v.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}, {s.cashier}</p>
       {s.guest.name && <p>{s.guest.name} {s.guest.phone}</p>}

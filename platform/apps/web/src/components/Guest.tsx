@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { normaliseMobile } from '@tablebloom/shared';
+import { type Design, normaliseMobile } from '@tablebloom/shared';
 import { describe, type ItemStatus, type Menu, type MenuItem, newOperation, request, RequestError, rupees } from '@/lib/client';
 import { Choose } from './app/Service';
 import { FoodMark } from './FoodMark';
 import { Logo } from './Logo';
+import { GuestHead, lookStyle, MenuList, titleFont } from './RestaurantLook';
 
-interface Place extends Menu { restaurant: { name: string; city: string | null; taxBp: number; phone?: string | null }; table?: string; online?: { delivery: boolean }; ordering: boolean }
+interface Place extends Menu { restaurant: { name: string; city: string | null; taxBp: number; phone?: string | null }; design?: Design | null; practice?: boolean; table?: string; online?: { delivery: boolean }; ordering: boolean }
 interface Placed { id: string; kotNo: number; status: 'pending' | 'accepted' | 'rejected'; items: { name: string; variant: string; quantity: number; amount: number; status: ItemStatus }[]; rated: boolean }
 const ME = 'tb-me'; // this phone's own name and number
 interface Line { itemId: string; name: string; variant: string; addons: string[]; unit: number; quantity: number }
@@ -94,22 +95,25 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
   const q = find.trim().toLowerCase();
   const shown = place.items.filter((i) => (!veg || i.foodType === 'veg') && (!q || i.name.toLowerCase().includes(q)));
   const total = cart.reduce((n, l) => n + l.unit * l.quantity, 0);
+  const design = place.design, line = place.table ? `Table ${place.table}` : `Order for pickup${place.online?.delivery ? ' or delivery' : ''}`;
+  const who = !online && step === 'known' && <p className={design ? 'mt-2' : 'text-white/85'}>Ordering as {guest.name}. <button className={`min-h-11 font-semibold underline underline-offset-4 ${design ? '' : 'text-white'}`} onClick={() => setStep('ask')}>Change</button></p>;
+  const help = !online && <div className={`grid grid-cols-3 gap-2 ${design ? 'mt-4' : 'mt-5'}`}>{([['waiter', 'Call waiter', 'A waiter has been called.'], ['water', 'Water', 'Water has been requested.'], ['bill', 'Get bill', 'The bill has been requested.']] as const).map(([k, l, r]) => <button key={k} disabled={busy} onClick={() => assist(k, r)} className={`min-h-12 rounded-lg bg-white font-semibold text-ink ${design ? 'border border-line hover:border-ink' : ''}`}>{l}</button>)}</div>;
+  const addButton = (i: Pick<MenuItem, 'id' | 'name'>) => { const item = place.items.find((x) => x.id === i.id)!; return place.ordering && <button aria-label={`Add ${i.name}`} className="btn-sm-line shrink-0" onClick={() => (item.variants.length || item.addons.length ? setPick(item) : add(item))}>Add</button>; };
 
   return (
-    <main className="mx-auto max-w-[640px] pb-10">
-      <header className="bg-brand-dark px-5 py-7 text-white"><h1 className="text-3xl">{place.restaurant.name}</h1><p className="mt-1 text-lg">{place.table ? `Table ${place.table}` : `Order for pickup${place.online?.delivery ? ' or delivery' : ''}`}</p>
-        {!online && step === 'known' && <p className="text-white/85">Ordering as {guest.name}. <button className="min-h-11 font-semibold text-white underline underline-offset-4" onClick={() => setStep('ask')}>Change</button></p>}
-        {!online && <div className="mt-5 grid grid-cols-3 gap-2">{([['waiter', 'Call waiter', 'A waiter has been called.'], ['water', 'Water', 'Water has been requested.'], ['bill', 'Get bill', 'The bill has been requested.']] as const).map(([k, l, r]) => <button key={k} disabled={busy} onClick={() => assist(k, r)} className="min-h-12 rounded-lg bg-white font-semibold text-ink">{l}</button>)}</div>}</header>
+    <main className="branded @container mx-auto max-w-[640px] pb-10" style={design ? lookStyle(design) : undefined}>
+      {place.practice && <p className="bg-ink px-5 py-2.5 text-center font-semibold text-white">Practice order. Nothing is charged.</p>}
+      {design ? <GuestHead design={design} name={place.restaurant.name} line={line}>{who}{help}</GuestHead> : <header className="bg-brand-dark px-5 py-7 text-white"><h1 className="text-3xl">{place.restaurant.name}</h1><p className="mt-1 text-lg">{line}</p>{who}{help}</header>}
       <p role="status" className={message ? 'bg-soft px-5 py-3 font-semibold' : 'sr-only'}>{message}</p>
       {orders.length > 0 && <section className="px-5 pt-5"><h2 className="text-xl">Your orders</h2>{[...orders].reverse().map((o) => (
         <div key={o.id} className="mt-3 rounded-lg border-2 border-ink p-4"><p className="flex justify-between gap-3 font-bold"><span>{progress(o, online)}</span><span className="shrink-0">No. {o.kotNo}</span></p><ul className="mt-2">{o.items.map((i, n) => <li key={n} className={`flex justify-between ${i.status === 'cancelled' ? 'text-muted line-through' : ''}`}><span>{i.quantity} × {i.name}{i.variant && ` (${i.variant})`}</span><span>{rupees(i.amount)}</span></li>)}</ul>
           {['Served', 'Handed over'].includes(progress(o, online)) && !o.rated && <Rate onSend={(rating, comment) => run(async () => { await request(`${base}/orders/${o.id}/feedback`, { rating, comment }); setOrders((x) => x.map((y) => (y.id === o.id ? { ...y, rated: true } : y))); return 'Thank you. Your feedback was sent to the restaurant.'; })} />}</div>))}</section>}
-      <div className="sticky top-0 z-10 flex gap-3 border-b border-line bg-white px-5 py-3"><input aria-label="Search the menu" placeholder="Search the menu" value={find} onChange={(e) => setFind(e.target.value)} className="field" /><label className="flex shrink-0 items-center gap-2 font-semibold"><input type="checkbox" checked={veg} onChange={(e) => setVeg(e.target.checked)} className="size-5 accent-ok" />Veg only</label></div>
+      <div className="sticky top-0 z-10 flex gap-3 border-b border-line px-5 py-3" style={{ background: design ? 'inherit' : '#fff' }}><input aria-label="Search the menu" placeholder="Search the menu" value={find} onChange={(e) => setFind(e.target.value)} className="field" /><label className="flex shrink-0 items-center gap-2 font-semibold"><input type="checkbox" checked={veg} onChange={(e) => setVeg(e.target.checked)} className="size-5 accent-ok" />Veg only</label></div>
       {!place.ordering && <p className="bg-soft px-5 py-3">Phone ordering is paused. Please order with the staff.</p>}
-      {place.categories.map((c) => { const items = shown.filter((i) => i.categoryId === c.id); return items.length > 0 && (
+      {design ? <MenuList design={design} menu={{ categories: place.categories, items: shown }} action={addButton} /> : place.categories.map((c) => { const items = shown.filter((i) => i.categoryId === c.id); return items.length > 0 && (
         <section key={c.id} className="px-5 pt-7"><h2 className="text-xl">{c.name}</h2><ul>{items.map((i) => (
           <li key={i.id} className="flex items-center justify-between gap-4 border-b border-line py-4"><div><p className="font-semibold"><FoodMark type={i.foodType} /> {i.name}</p>{i.description && <p className="text-sm text-muted">{i.description}</p>}<p className="mt-0.5">{i.variants.length ? i.variants.map((v) => `${v.name} ${rupees(v.pricePaise)}`).join(', ') : rupees(i.pricePaise)}</p></div>
-            {place.ordering && <button aria-label={`Add ${i.name}`} className="btn-sm-line shrink-0" onClick={() => (i.variants.length || i.addons.length ? setPick(i) : add(i))}>Add</button>}</li>))}</ul></section>); })}
+            {addButton(i)}</li>))}</ul></section>); })}
       {!shown.length && <p className="p-8 text-center text-muted">No dish found.</p>}
       <p className="flex items-center justify-center gap-2 pt-10 text-sm text-muted">Menu by <Logo className="text-lg" /></p>
       {cart.length > 0 && <section aria-label="Your order" className="sticky bottom-0 z-10 mt-6 max-h-[70dvh] overflow-y-auto border-t-2 border-ink bg-white px-5 py-4">
@@ -132,14 +136,16 @@ function Welcome({ place, guest, waiting, onDone, onLook }: { place: Place; gues
   const [name, setName] = useState(guest.name);
   const [phone, setPhone] = useState(guest.phone);
   const [error, setError] = useState('');
+  const design = place.design;
   return (
-    <main className="mx-auto max-w-[640px] pb-10">
-      <header className="bg-brand-dark px-5 py-10 text-white"><h1 className="text-3xl">{place.restaurant.name}</h1><p className="mt-1 text-lg">Table {place.table}</p></header>
+    <main className="branded @container mx-auto min-h-dvh max-w-[640px] pb-10" style={design ? lookStyle(design) : undefined}>
+      {place.practice && <p className="bg-ink px-5 py-2.5 text-center font-semibold text-white">Practice order. Nothing is charged.</p>}
+      {design ? <GuestHead design={design} name={place.restaurant.name} line={`Table ${place.table}`} /> : <header className="bg-brand-dark px-5 py-10 text-white"><h1 className="text-3xl">{place.restaurant.name}</h1><p className="mt-1 text-lg">Table {place.table}</p></header>}
       <form className="space-y-4 px-5 pt-7" noValidate onSubmit={(e) => {
         e.preventDefault(); const mobile = normaliseMobile(phone);
         if (!name.trim()) setError('Enter your name'); else if (!/^[6-9]\d{9}$/.test(mobile)) setError('Enter a 10-digit mobile number'); else onDone(name.trim(), mobile);
       }}>
-        <h2 className="text-2xl">{waiting ? 'Who is this order for?' : 'Welcome. Who is ordering?'}</h2>
+        <h2 className={design ? `text-2xl ${titleFont(design)}` : 'text-2xl'}>{waiting ? 'Who is this order for?' : 'Welcome. Who is ordering?'}</h2>
         <label className="block font-semibold">Your name<input required maxLength={80} autoComplete="name" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} className="field mt-1.5 font-normal" /></label>
         <label className="block font-semibold">Mobile number<input required type="tel" inputMode="tel" maxLength={20} autoComplete="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setError(''); }} className="field mt-1.5 font-normal" /></label>
         {error && <p role="alert" className="font-medium text-[#b42318]">{error}</p>}

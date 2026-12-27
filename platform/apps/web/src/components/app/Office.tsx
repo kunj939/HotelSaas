@@ -1,10 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { can, ROLES, STATIONS } from '@tablebloom/shared';
+import { can, readCsv, ROLES, STATIONS } from '@tablebloom/shared';
 import { clock, type Invoice, type MenuItem, type Option, request, RequestError, rupees, toPaise, useLoad } from '@/lib/client';
 import { Empty, Field, form, Modal, Page, Table, useAction, useApp, Gate, useFeature } from './kit';
 import { FoodMark } from '../FoodMark';
 import { Icon } from '../Icon';
+import { DishPhoto } from './Launchpad';
 import { Qr, QrCard } from './QrCard';
 import { SendBill } from './SendBill';
 import { Receipt } from './slips';
@@ -15,24 +16,8 @@ export const paiseOrThrow = (v: string, what = 'price') => { const p = toPaise(v
 const asText = (o: Option[]) => o.map((x) => `${x.name} = ${x.pricePaise / 100}`).join('\n');
 const asOptions = (t: string): Option[] => t.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const at = l.lastIndexOf('='); if (at < 1) throw new Error(`Write each option as Name = price. Check “${l}”.`); return { name: l.slice(0, at).trim(), pricePaise: paiseOrThrow(l.slice(at + 1)) }; });
 
-/** Handles quoted cells, commas and line breaks inside quotes. */
-export function readCsv(source: string): Record<string, string>[] {
-  const rows: string[][] = [[]]; let cell = '', quoted = false;
-  const text = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (quoted) { if (ch !== '"') cell += ch; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
-    else if (ch === '"') quoted = true;
-    else if (ch === ',' || ch === '\n') { rows.at(-1)!.push(cell.trim()); cell = ''; if (ch === '\n') rows.push([]); }
-    else cell += ch;
-  }
-  rows.at(-1)!.push(cell.trim());
-  const [head = [], ...body] = rows;
-  return body.filter((r) => r.some(Boolean)).map((r) => Object.fromEntries(head.map((h, i) => [h.toLowerCase(), r[i] ?? ''])));
-}
-
 export function MenuPage() {
-  const { base, menu, reloadMenu, say } = useApp();
+  const { base, menu, reloadMenu, say, go } = useApp();
   const { busy, act } = useAction();
   const [edit, setEdit] = useState<Partial<MenuItem> | null>(null);
   const [dialog, setDialog] = useState<'category' | 'import' | null>(null);
@@ -43,7 +28,7 @@ export function MenuPage() {
     await reloadMenu(); setEdit(null);
   }); };
   return (
-    <Page title="Menu" action={<div className="flex flex-wrap gap-2"><button className="btn-sm-line" onClick={() => { setRowErrors({}); setDialog('import'); }}>Import CSV</button><button className="btn-sm-line" onClick={() => setDialog('category')}>Add category</button><button className="btn-sm" disabled={!menu.categories.length} onClick={() => setEdit({})}>Add dish</button></div>}>
+    <Page title="Menu" action={<div className="flex flex-wrap gap-2"><button className="btn-sm-line" onClick={() => go('launch')}>Import photos or PDF</button><button className="btn-sm-line" onClick={() => { setRowErrors({}); setDialog('import'); }}>Import CSV</button><button className="btn-sm-line" onClick={() => setDialog('category')}>Add category</button><button className="btn-sm" disabled={!menu.categories.length} onClick={() => setEdit({})}>Add dish</button></div>}>
       {!menu.categories.length && <Empty>Add a category first, or import your menu from a CSV file.</Empty>}
       {menu.categories.map((c) => (
         <section key={c.id} className="mb-8"><h2 className="border-b-2 border-ink pb-2 text-lg">{c.name}</h2>
@@ -66,7 +51,7 @@ export function MenuPage() {
         }); }} />
         <ul className="mt-4 space-y-1">{Object.entries(rowErrors).slice(0, 30).map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>
       </Modal>}
-      {edit && <Modal wide title={edit.id ? `Edit ${edit.name}` : 'Add dish'} onClose={() => setEdit(null)}><form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+      {edit && <Modal wide title={edit.id ? `Edit ${edit.name}` : 'Add dish'} onClose={() => setEdit(null)}>{edit.id && <div className="mb-5"><DishPhoto label="Photo" item={menu.items.find((i) => i.id === edit.id) ?? (edit as MenuItem)} /></div>}<form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         <Field label="Name"><input name="name" required maxLength={120} defaultValue={edit.name} className="field" /></Field>
         <Field label="Price in rupees"><input name="price" inputMode="decimal" defaultValue={edit.pricePaise !== undefined ? edit.pricePaise / 100 : ''} className="field" /></Field>
         <Field label="Category"><select name="categoryId" defaultValue={edit.categoryId} className="field">{menu.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
@@ -87,10 +72,10 @@ export function TablesPage() {
   const { busy, act } = useAction();
   const { data, error, reload } = useLoad<{ tables: TableRow[] }>(`${base}/tables`);
   const url = (t: TableRow) => `${location.origin}/t/${t.token}`;
-  const card = (t: TableRow) => <QrCard key={t.id} name={settings.name} title={`Table ${t.name}`} url={url(t)} />;
+  const card = (t: TableRow) => <QrCard key={t.id} name={settings.name} title={`Table ${t.name}`} url={url(t)} design={settings.design} />;
   const [feedback, setFeedback] = useState<TableRow | null>(null);
   const feedbackUrl = (t: TableRow) => `${location.origin}/f/${t.token}`;
-  const feedbackCard = (t: TableRow) => <QrCard key={t.id} name={settings.name} title="How was your meal?" note={`Table ${t.name}. Only the restaurant sees your answer.`} url={feedbackUrl(t)} />;
+  const feedbackCard = (t: TableRow) => <QrCard key={t.id} name={settings.name} title="How was your meal?" note={`Table ${t.name}. Only the restaurant sees your answer.`} url={feedbackUrl(t)} design={settings.design} />;
   return (
     <Page title="Tables and QR" action={<div className="flex flex-wrap gap-2"><button className="btn-sm-line disabled:opacity-50" disabled={!data?.tables.length} onClick={() => print(<div className="qr-sheet">{data!.tables.map(feedbackCard)}</div>)}>Print feedback cards</button><button className="btn-sm" disabled={!data?.tables.length} onClick={() => print(<div className="qr-sheet">{data!.tables.map(card)}</div>)}>Print all QR cards</button></div>}>
       <Problem text={error} />

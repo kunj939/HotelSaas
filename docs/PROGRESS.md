@@ -18,6 +18,7 @@ Read this first when resuming. Last updated 2026-12-27.
 | Staff orders, move and merge, takeaway, delivery | Done |
 | Kitchen screen by station | Done |
 | Service Pulse: the owner's first screen, with today's money, floor plan, action center and insights. In every plan; margins need Premium | Done. The floor plan groups tables by area; tables cannot be dragged. Failed prints are not shown, because a browser does not report them |
+| Launchpad: profile, menu import, review, three designs, table codes, practice order, go live. In every plan; the public website needs Growth | Built and tested on the branch `feature/service-pulse`, not deployed. Reading photos and PDFs was tested against a stand-in for the AI service, **never against the real one**. It is off until a key is set |
 | Bills: GST split, discount, split payment, cancel, reprint | Done |
 | 58 mm and 80 mm slips through the browser | Done; **not tried on a real printer** |
 | Stock, recipes, expenses, customers, reports with CSV | Done |
@@ -44,9 +45,9 @@ Read this first when resuming. Last updated 2026-12-27.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 83 of 83 pass |
-| Website logic | 10 of 10 pass |
-| Browser checks in Chrome | 34 of 34 pass |
+| API tests on real PostgreSQL | 101 of 101 pass |
+| Website logic | 12 of 12 pass |
+| Browser checks in Chrome | 35 of 35 pass |
 | Type check and builds | Pass |
 
 | Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |
@@ -59,7 +60,7 @@ Live since 2026-12-26. It changed the public website, the shared fonts and colou
 
 ## Database migrations
 
-`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql`, `0004_plan_payments.sql`, `0005_online_orders.sql`, `0006_yearly_prices.sql` and `0007_service_pulse.sql`, each with a script in `rollback/`. Roll back in reverse order. 0007 only removes two indexes; 0006 sets a year back to twelve months; 0005 turns off online order links; 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
+`0001_foundation.sql`, `0002_operations.sql`, `0003_growth.sql`, `0004_plan_payments.sql`, `0005_online_orders.sql`, `0006_yearly_prices.sql`, `0007_service_pulse.sql` and `0008_launchpad.sql`, each with a script in `rollback/`. Roll back in reverse order. 0008 deletes designs, pictures and menu drafts, and voids open practice visits; 0007 only removes two indexes; 0006 sets a year back to twelve months; 0005 turns off online order links; 0004 deletes the plan payment records; 0003 deletes suppliers, points and website text; 0002 deletes all orders, bills and stock. Take a backup first.
 
 ## Not built
 
@@ -68,7 +69,7 @@ Shown as "Coming later" on the pricing page:
 - **Delivery integrations:** need partner approval from Swiggy and Zomato.
 - **Priority support:** needs people and promised hours, not code.
 
-Also missing: restaurants signing up by themselves, "forgot password" by email, plan limits, automatic renewal, dish photos, table sessions or PIN, cash shifts.
+Also missing: restaurants signing up by themselves, "forgot password" by email, plan limits, automatic renewal, table sessions or PIN, cash shifts.
 
 ## Decisions waiting for the owner
 
@@ -84,6 +85,7 @@ Also missing: restaurants signing up by themselves, "forgot password" by email, 
 - Insights use fixed rules, not AI, so they are named "Business insights".
 - The forecast is an average of past weekdays. Its accuracy has not been measured.
 - UPI and card payments from guests are recorded, not collected. Plan payments go to TableBloom's PayU account or UPI ID.
+- An outlet can store 80 MB of pictures. Pictures are not copied to a new outlet.
 - One GST rate per outlet and one recipe per dish.
 - A table's QR code works until it is replaced, so a guest who has left could still send an order. Staff must accept each one.
 - The live domain must not move until the checklist in `DEPLOYMENT.md` is complete.

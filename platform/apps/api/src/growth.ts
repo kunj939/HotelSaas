@@ -114,7 +114,7 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
       await t.query(`SELECT set_config('app.org_id',$1,true),set_config('app.user_id','',true)`, [s.organization_id]);
       const o = (await t.query('SELECT o.*,p.plan_code FROM outlets o JOIN subscriptions p ON p.outlet_id=o.id WHERE o.id=$1 AND o.deleted_at IS NULL', [s.outlet_id])).rows[0];
       if (!o || !hasFeature(o.plan_code, 'restaurant_website')) throw new ApiError(404, 'Not found');
-      return { restaurant: { name: o.name, city: o.city, address: o.address, phone: o.phone, about: o.about, hours: o.opening_hours }, ordering: !!(await t.query('SELECT 1 FROM order_links WHERE outlet_id=$1', [o.id])).rowCount, ...(await readMenu({ t, org: s.organization_id, outlet: o, userId: null }, true)) };
+      return { restaurant: { name: o.name, city: o.city, address: o.address, phone: o.phone, about: o.about, hours: o.opening_hours }, design: o.design, ordering: !!(await t.query('SELECT 1 FROM order_links WHERE outlet_id=$1', [o.id])).rowCount, ...(await readMenu({ t, org: s.organization_id, outlet: o, userId: null }, true)) };
     });
   });
 

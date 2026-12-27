@@ -485,10 +485,11 @@ describe('menu import and reports', () => {
   });
   it('rolls back and reapplies the migration', async () => {
     const back = async (f: string) => db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
-    await back('0003_growth.sql');
-    expect(await migrate(db, MIGRATIONS)).toEqual(['0003_growth.sql']);
-    await back('0003_growth.sql'); await back('0002_operations.sql');
-    expect(await migrate(db, MIGRATIONS)).toEqual(['0002_operations.sql', '0003_growth.sql']);
+    // Newest first, with a day's records in the tables.
+    const files = ['0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql', '0007_service_pulse.sql', '0008_launchpad.sql'];
+    await back(files.at(-1)!); expect(await migrate(db, MIGRATIONS)).toEqual(files.slice(-1));
+    for (const f of [...files].reverse()) await back(f);
+    expect(await migrate(db, MIGRATIONS)).toEqual(files);
   }, 30_000);
 });
 

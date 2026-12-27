@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/server.ts",
-    "build": "esbuild src/server.ts src/cli.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:pg --external:fastify --external:@fastify/* --external:bcryptjs --external:zod",
+    "build": "esbuild src/server.ts src/cli.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --external:pg --external:fastify --external:@fastify/* --external:bcryptjs --external:zod --external:@anthropic-ai/sdk --external:@anthropic-ai/sdk/*",
     "start": "node dist/server.js",
     "migrate": "node dist/cli.js migrate",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fastify/cookie": "^11.0.0",
     "@tablebloom/shared": "*",
     "bcryptjs": "^3.0.0",

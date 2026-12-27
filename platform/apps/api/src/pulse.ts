@@ -19,7 +19,7 @@ async function pulse(c: Ctx) {
   // From accepted to the last "ready". An order never marked ready says nothing about the kitchen, so it is left out.
   const prep = async (day: string) => (await rows(`SELECT count(*)::int AS orders,round(avg(extract(epoch FROM e.ready-coalesce(e.accepted,o.created_at)))/60)::int AS minutes FROM orders o
     CROSS JOIN LATERAL (SELECT max(at) FILTER (WHERE type='kitchen.ready') AS ready,min(at) FILTER (WHERE type='order.accepted') AS accepted FROM order_events v WHERE v.outlet_id=$1 AND v.ref=o.id) e
-    WHERE o.outlet_id=$1 AND o.status='accepted' AND e.ready IS NOT NULL AND o.created_at BETWEEN (($2::date+time '00:00') AT TIME ZONE $3) AND (($2::date+$4::time) AT TIME ZONE $3)
+    WHERE o.outlet_id=$1 AND o.status='accepted' AND NOT EXISTS (SELECT 1 FROM checks k WHERE k.id=o.check_id AND k.practice) AND e.ready IS NOT NULL AND o.created_at BETWEEN (($2::date+time '00:00') AT TIME ZONE $3) AND (($2::date+$4::time) AT TIME ZONE $3)
       AND NOT EXISTS (SELECT 1 FROM order_items i WHERE i.order_id=o.id AND i.status IN ('new','preparing'))`, day, c.outlet.timezone, at.time))[0] as { orders: number; minutes: number | null };
 
   const lowStock = await rows(`WITH l AS (SELECT m.ingredient_id,m.id,m.at,sum(m.quantity) OVER (PARTITION BY m.ingredient_id ORDER BY m.id) AS left_now FROM stock_movements m WHERE m.outlet_id=$1)

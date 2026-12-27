@@ -41,6 +41,9 @@
   .link { @apply font-semibold text-brand-dark underline-offset-4 hover:underline; }
 }
 
+/* A restaurant's own colour: --color-brand-dark is set on this element, and hovering darkens it. */
+.branded :is(.btn, .btn-sm):hover { background-color: color-mix(in srgb, var(--color-brand-dark) 86%, black); }
+
 @utility enter { animation: enter 420ms cubic-bezier(.2,.7,.2,1) both; }
 @utility print-out { animation: print-out 900ms cubic-bezier(.3,.6,.3,1) both; }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
@@ -66,8 +69,9 @@
   #screen, dialog { display: none !important; }
   #print-area { display: block; }
   .qr-sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; padding: 10mm; }
-  .qr-card { break-inside: avoid; overflow: hidden; border: .5mm solid var(--color-brand-dark); border-radius: 5mm; padding-bottom: 4mm; text-align: center; color: var(--color-ink); background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .qr-name { padding: 4mm 5mm; background: var(--color-brand-dark); color: #fff; font: 800 16pt/1.2 var(--font-display); overflow-wrap: anywhere; text-wrap: balance; }
+  .qr-card { break-inside: avoid; overflow: hidden; border: .5mm solid var(--card, var(--color-brand-dark)); border-radius: 5mm; padding-bottom: 4mm; text-align: center; color: var(--color-ink); background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .qr-name { padding: 4mm 5mm; background: var(--card, var(--color-brand-dark)); color: var(--card-ink, #fff); font: 800 16pt/1.2 var(--font-display); overflow-wrap: anywhere; text-wrap: balance; }
+  .qr-logo { display: block; height: 14mm; max-width: 50mm; object-fit: contain; margin: 0 auto 2mm; padding: 1.5mm; border-radius: 2mm; background: #fff; }
   .qr-code { width: 66mm; margin: 2mm auto 0; }
   .qr-title { padding: 0 5mm; font: 800 20pt/1.2 var(--font-display); overflow-wrap: anywhere; }
   .qr-foot { margin-top: 3mm; font-size: 8pt; color: var(--color-muted); }

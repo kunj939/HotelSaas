@@ -62,6 +62,17 @@ Deploy the API on Render first (it adds two tables), then the website. Until a m
 
 **UPI without PayU:** sign in to `/admin`, open Payments and save your UPI ID. Approve a payment only after you see its reference and amount in your bank account.
 
+## Reading menus in Launchpad
+
+Optional. Without a key, restaurants can still import a CSV file or type their menu.
+
+1. Create an API key at platform.claude.com, in an account with a payment method. The service is paid by use.
+2. The default model, `claude-opus-5-6`, needs an account that allows 30 days of data retention. If yours does not, set `MENU_AI_MODEL` to `claude-opus-5-5`.
+3. On Render set `ANTHROPIC_API_KEY` and deploy. Never put it in Git or in Vercel.
+4. Import one real menu photo and one PDF, and compare every price with the original before offering it to restaurants.
+
+`MENU_AI_FILES_PER_DAY` (20) limits each outlet and `MENU_AI_MONTHLY_USD` (20) limits all restaurants together. When a limit is reached, reading stops and the restaurant is told to use CSV or type. Clear the key to turn it off. The shared demo restaurant never uses it.
+
 ## WhatsApp alert for demo requests
 
 Optional. Each demo request can also be sent to one private WhatsApp number through Meta's Cloud API. The number is never sent to the website. Keep it out of this repository too: set it only on Render. Requests are always saved under `/admin`, even when an alert fails.

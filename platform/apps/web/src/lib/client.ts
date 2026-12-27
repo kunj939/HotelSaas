@@ -1,20 +1,20 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlanCode } from '@tablebloom/shared';
+import type { Design, PlanCode } from '@tablebloom/shared';
 
 export interface Option { name: string; pricePaise: number }
-export interface MenuItem { id: string; categoryId: string; name: string; description: string; foodType: 'veg' | 'nonveg' | 'egg'; pricePaise: number; variants: Option[]; addons: Option[]; station: string; available: boolean }
+export interface MenuItem { id: string; categoryId: string; name: string; description: string; foodType: 'veg' | 'nonveg' | 'egg'; pricePaise: number; variants: Option[]; addons: Option[]; station: string; available: boolean; /** ID of its picture. */ photo?: string | null }
 export interface Menu { categories: { id: string; name: string }[]; items: MenuItem[] }
 export type ItemStatus = 'new' | 'preparing' | 'ready' | 'served' | 'cancelled';
 export interface OrderItem { id: string; name: string; variant: string; addons: string[]; station: string; quantity: number; unitPaise: number; status: ItemStatus }
 export interface LiveOrder { id: string; checkId: string; kotNo: number; source: 'staff' | 'qr'; status: 'pending' | 'accepted'; note: string; createdAt: string; acceptedAt?: string | null; readyAt?: string | null; servedAt?: string | null; by: string | null; items: OrderItem[] }
-export interface Check { id: string; tableId: string | null; tableName: string | null; channel: 'dine_in' | 'takeaway' | 'delivery'; guestName: string | null; guestPhone: string | null; address: string | null; openedAt: string; status: 'open' | 'closed' }
+export interface Check { id: string; tableId: string | null; tableName: string | null; channel: 'dine_in' | 'takeaway' | 'delivery'; guestName: string | null; guestPhone: string | null; address: string | null; openedAt: string; status: 'open' | 'closed'; /** A trial from Launchpad: never billed, counted or taken from stock. */ practice?: boolean }
 export interface LiveTable { id: string; name: string; floor: string; seats: number; assist: 'waiter' | 'water' | 'bill' | null; assistAt?: string | null }
 export interface Live { version: string; now: string; /** Changes when the menu does. */ menu?: string; /** Server clock minus this device's clock, in milliseconds. */ skew: number; tables: LiveTable[]; checks: Check[]; orders: LiveOrder[] }
-export interface Settings { name: string; city: string | null; address: string | null; phone: string | null; gstin: string | null; taxBp: number; qrOrdering: boolean; billPrefix: string; receiptMm: 58 | 80; loyaltyBp: number; timezone: string; /** Missing only in a copy saved for offline use by an older version. */ plan?: PlanCode }
+export interface Settings { name: string; city: string | null; address: string | null; phone: string | null; gstin: string | null; taxBp: number; qrOrdering: boolean; billPrefix: string; receiptMm: 58 | 80; loyaltyBp: number; timezone: string; /** Missing only in a copy saved for offline use by an older version. */ plan?: PlanCode; design?: Design | null; /** False until the restaurant goes live or makes its first bill. */ launched?: boolean }
 export interface Invoice {
   id: string; number: string; date: string; createdAt: string; subtotal: number; discount: number; cgst: number; sgst: number; roundOff: number; total: number;
-  status: 'issued' | 'cancelled'; cancelReason: string | null; offlineRef: string | null; payments: { mode: string; amount: number }[];
+  status: 'issued' | 'cancelled'; cancelReason: string | null; offlineRef: string | null; practice?: boolean; payments: { mode: string; amount: number }[];
   snapshot: { restaurant: { name: string; address: string | null; phone: string | null; gstin: string | null }; taxBp: number; table: string | null; channel: string; cashier: string; guest: { name: string | null; phone: string | null; address: string | null }; lines: { name: string; variant: string; addons: string[]; unitPaise: number; quantity: number }[]; loyalty?: { earned: number; used: number; balance: number } };
 }
 
