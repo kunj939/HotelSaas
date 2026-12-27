@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { hasFeature, normaliseMobile } from '@tablebloom/shared';
 import { type Db, tx } from './db';
 import { forecast } from './forecast';
-import { audit, businessDate, type Ctx, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
+import { audit, businessDate, type Ctx, event, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
 import { ApiError } from './security';
 import { addTable, readMenu } from './setup';
 
@@ -20,7 +20,7 @@ async function range(c: Ctx) {
 /** Average price paid per unit, from supplier bills. An ingredient never bought with a price has no row. */
 const COST = `cost AS (SELECT ingredient_id,sum(cost_paise)::float8/sum(quantity) AS unit FROM stock_movements WHERE outlet_id=$1 AND cost_paise IS NOT NULL AND quantity>0 GROUP BY 1)`;
 
-async function dishProfit(c: Scope, from: string, to: string): Promise<{ name: string; quantity: number; sales: number; cost: number | null }[]> {
+export async function dishProfit(c: Scope, from: string, to: string): Promise<{ name: string; quantity: number; sales: number; cost: number | null }[]> {
   // One ingredient without a price makes the whole dish's cost unknown; a partial cost would look like profit.
   return (await c.t.query(`WITH ${COST}, dish AS (
       SELECT r.menu_item_id,CASE WHEN bool_and(k.unit IS NOT NULL) THEN sum(r.quantity*k.unit) END AS cost FROM recipes r LEFT JOIN cost k ON k.ingredient_id=r.ingredient_id WHERE r.outlet_id=$1 GROUP BY 1)
@@ -77,7 +77,7 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
       if (!(await c.t.query('SELECT 1 FROM ingredients WHERE id=$1 AND outlet_id=$2 FOR UPDATE', [l.ingredientId, c.outlet.id])).rowCount) throw new ApiError(404, 'Ingredient not found');
       await c.t.query(`INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,cost_paise,purchase_id,note,user_id) VALUES($1,$2,$3,'purchase',$4,$5,$6,$7,$8)`, [c.org, c.outlet.id, l.ingredientId, l.quantity, l.costPaise, p.id, b.billNo && `Bill ${b.billNo}`, c.userId]);
     }
-    await audit(c, 'purchase.add', { purchase: p.id }); return { id: p.id };
+    await audit(c, 'purchase.add', { purchase: p.id }); await event(c, 'stock.changed'); return { id: p.id };
   }, 'supplier_management');
   on('POST', '/suppliers/:id/payments', 'stock', z.object({ operationId, amountPaise: money, date: day }), async (c) => {
     await supplier(c);

@@ -72,9 +72,10 @@ function Edit({ s, onClose, onDone }: { s: Subscription; onClose: () => void; on
   const [until, setUntil] = useState(s.until);
   const [price, setPrice] = useState(String(s.monthlyPaise / 100));
   const [list, setList] = useState<PlanPrices | null>(null);
+  const [asked, setAsked] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { let live = true; request<{ prices: PlanPrices }>('/v1/plans').then((r) => { if (live) setList(r.prices); }, () => {}); return () => { live = false; }; }, []);
+  useEffect(() => { let live = true; request<{ prices: PlanPrices }>('/v1/plans').then((r) => { if (live) setList(r.prices); }, () => {}).finally(() => { if (live) setAsked(true); }); return () => { live = false; }; }, []);
   // New time starts after the days that are left, as it does for an online payment.
   const extend = (months: number) => { setUntil(addMonths(s.until > today() ? s.until : today(), months)); setStatus('active'); };
   const save = async () => {
@@ -86,7 +87,8 @@ function Edit({ s, onClose, onDone }: { s: Subscription; onClose: () => void; on
   return (
     <Modal title={`Subscription of ${s.outlet}`} onClose={onClose}>
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Field label="Plan"><select className="field" value={plan} onChange={(e) => { const p = e.target.value as PlanCode; setPlan(p); if (list) setPrice(String(list[p].monthlyPaise / 100)); }}>{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>
+        {/* Waits for the prices: a plan chosen earlier would keep the old plan's price. */}
+        <Field label="Plan"><select className="field" disabled={!asked} value={plan} onChange={(e) => { const p = e.target.value as PlanCode; setPlan(p); if (list) setPrice(String(list[p].monthlyPaise / 100)); }}>{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>
         {plan !== s.plan && <p className="rounded-lg bg-soft p-3 text-sm">{PLAN_CODES.indexOf(plan) < PLAN_CODES.indexOf(s.plan) ? `Features that are not in ${getPlan(plan).name} will be locked. Nothing is deleted.` : `The restaurant gets the ${getPlan(plan).name} features when it next opens or reloads the app.`}</p>}
         <Field label="Status"><select className="field" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="trial">Trial</option><option value="active">Paying</option><option value="cancelled">Cancelled</option></select></Field>
         <div>

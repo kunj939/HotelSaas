@@ -393,11 +393,11 @@ try {
     await owner.getByRole('button', { name: 'Change password' }).click(); await owner.getByText('Password changed.').waitFor();
     await owner.getByRole('button', { name: 'Sign out' }).click(); await owner.waitForURL('**/login');
     await enter(owner, 'owner@e2e.test', 'starting-pass-1'); await owner.getByText('Incorrect email or password.').waitFor();
-    await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Tables' }).waitFor();
+    await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Service Pulse' }).waitFor();
   }, 800, /status of 401/)));
   await check('online order link: turned on, ordered from a phone, accepted at the counter', () => page(1280, (staff) => page(360, async (guest) => {
     const fits = async (p, n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
-    await signIn(staff, 'owner'); await staff.getByRole('button', { name: 'Online order link' }).click(); const d = staff.getByRole('dialog');
+    await signIn(staff, 'owner'); await view(staff, /^Tables/); await staff.getByRole('button', { name: 'Online order link' }).click(); const d = staff.getByRole('dialog');
     await d.getByLabel('Take online orders').click(); await d.getByText('/order/bloom-bistro-demo').waitFor(); await d.getByLabel('Offer delivery too').click(); await d.getByText('at pickup or on delivery').waitFor(); await shot(staff, 'online-link');
     await d.getByRole('button', { name: 'Close' }).click();
     await guest.goto(`${WEB}/order/bloom-bistro-demo`); await guest.getByText('Order for pickup or delivery').waitFor(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click();
@@ -431,6 +431,25 @@ try {
     const last = await notes(); await staff.waitForTimeout(13000); assert.equal(await notes(), last, 'stops when answered');
     await staff.getByRole('button', { name: 'Sound on' }).click(); await staff.reload(); await staff.getByRole('button', { name: 'Sound off' }).waitFor();
   })));
+  await check('Service Pulse: one guest order from the phone to a paid bill', () => page(1280, (owner) => page(390, async (guest) => {
+    const admin = new pg.Client(`postgres://postgres:postgres@127.0.0.1:${PG}/tb`); await admin.connect();
+    const token = (await admin.query("SELECT q.token FROM qr_codes q JOIN restaurant_tables t ON t.id=q.table_id WHERE t.name='11'")).rows[0].token; await admin.end();
+    await signIn(owner, 'owner'); await owner.getByRole('heading', { level: 1, name: 'Service Pulse' }).waitFor(); await owner.getByRole('status').filter({ hasText: 'Live' }).waitFor();
+    const floor = owner.getByRole('region', { name: 'Floor plan' }), actions = owner.getByRole('region', { name: 'Action center' }), tile = floor.getByRole('button', { name: /^Table 11/ }), panel = owner.getByRole('dialog', { name: 'Table 11' });
+    const collected = async () => Number((await owner.getByRole('region', { name: 'Today' }).locator('dd').first().innerText()).replace(/[^0-9]/g, ''));
+    await owner.waitForFunction(() => /₹/.test(document.querySelector('[aria-label=Today] dd')?.textContent)); const before = await collected();
+    await tile.filter({ hasText: 'Available' }).focus(); await owner.keyboard.press('Enter'); await panel.getByRole('button', { name: 'Seat guests' }).click(); await panel.getByText('Guests are seated. No order yet.').waitFor();
+    await owner.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); assert.match(await owner.evaluate(() => document.activeElement.textContent), /^Table 11Occupied/, 'focus returns to the table');
+    await guest.goto(`${WEB}/t/${token}`); await hello(guest, 'Tara', '9000000011'); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
+    await tile.filter({ hasText: 'Order received' }).waitFor(); assert.equal(await actions.getByRole('listitem').filter({ hasText: 'Table 11: guest order not accepted' }).count(), 1, 'shown once');
+    await actions.getByRole('button', { name: 'Accept Table 11: guest order not accepted' }).click(); await guest.getByText('Confirmed').waitFor(); await actions.getByRole('listitem').filter({ hasText: 'Table 11: guest order not accepted' }).waitFor({ state: 'detached' });
+    await tile.click(); assert.equal(await panel.getByRole('region', { name: /^KOT/ }).count(), 1, 'one order');
+    for (const [press, state] of [['Start cooking', 'Cooking'], ['Mark ready', 'Ready'], ['Mark served', 'Bill pending']]) { await panel.getByRole('button', { name: press }).click(); await panel.locator('h2 + p').filter({ hasText: state }).waitFor(); }
+    assert.equal(await collected(), before, 'an unpaid bill is not a collection');
+    await panel.getByRole('button', { name: 'Open bill' }).click(); await owner.getByRole('button', { name: 'Record ₹63' }).click(); await owner.getByText('Payment of ₹63 recorded.').waitFor(); await owner.getByRole('button', { name: 'Back to tables' }).click();
+    await tile.filter({ hasText: 'Available' }).waitFor(); await owner.waitForFunction((n) => Number(document.querySelector('[aria-label=Today] dd')?.textContent.replace(/[^0-9]/g, '')) === n, before + 63);
+    await owner.context().setOffline(true); await owner.getByRole('status').filter({ hasText: 'Offline. Last updated' }).waitFor(); await shot(owner, 'pulse-offline'); await owner.context().setOffline(false); await owner.getByRole('status').filter({ hasText: 'Live' }).waitFor();
+  }), 900, /ERR_INTERNET_DISCONNECTED/));
   // Meta is not reachable here, so its two answers are filled in; the API side is covered by the API tests.
   await check('a bill goes to the guest in one click, or through WhatsApp', () => page(360, async (p) => {
     let sent; await p.route('**/bill-sending', (r) => r.fulfill({ json: { on: true } })); await p.route('**/invoices/*/send', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true } }); });
@@ -449,7 +468,11 @@ try {
     await enter(team, 'admin@bloom.test', 'bloom-demo-1234'); await team.waitForURL('**/admin'); await team.getByRole('button', { name: 'Demo restaurant' }).click();
     await team.getByRole('button', { name: 'Make a new demo restaurant' }).click(); const d = team.getByRole('dialog', { name: 'Your demo restaurant is ready' }); await d.waitFor({ timeout: 40_000 }); await shot(team, 'admin-demo');
     const text = await d.locator('pre').innerText(), password = /Password for every login: (\S+)/.exec(text)[1];
-    await enter(owner, 'owner@demo.tablebloom.in', password); await owner.waitForURL('**/app'); await owner.getByRole('button', { name: /^Table 2 Ready/ }).waitFor(); await shot(owner, 'demo-tables');
+    await enter(owner, 'owner@demo.tablebloom.in', password); await owner.waitForURL('**/app');
+    await owner.getByRole('region', { name: 'Floor plan' }).getByRole('button', { name: /^Table 2 Ready/ }).waitFor(); await owner.getByRole('region', { name: 'Owner insights' }).waitFor(); await shot(owner, 'pulse-1280', { fullPage: true });
+    for (const w of [360, 768, 1440]) { await owner.setViewportSize({ width: w, height: 900 }); await owner.waitForTimeout(200); await shot(owner, `pulse-${w}`, { fullPage: true }); }
+    await owner.setViewportSize({ width: 1280, height: 900 }); await owner.getByRole('region', { name: 'Floor plan' }).getByRole('button', { name: /^Table 2 Ready/ }).click(); await owner.getByRole('dialog', { name: 'Table 2' }).waitFor(); await shot(owner, 'pulse-drawer'); await owner.keyboard.press('Escape'); await owner.getByRole('dialog').waitFor({ state: 'detached' });
+    await view(owner, /^Tables/); await owner.getByRole('button', { name: /^Table 2 Ready/ }).waitFor(); await shot(owner, 'demo-tables');
     await owner.getByRole('button', { name: /^Table 2 Ready/ }).click(); await owner.getByRole('button', { name: /^Bill ₹/ }).waitFor(); await shot(owner, 'pos-table-1280'); await owner.getByRole('button', { name: 'All tables' }).click();
     await view(owner, 'Kitchen'); await owner.getByText('Dal Makhani').first().waitFor(); await shot(owner, 'demo-kitchen');
     await view(owner, 'Reports'); await owner.getByText('Net sales').first().waitFor(); await shot(owner, 'demo-reports');
@@ -462,7 +485,7 @@ try {
     p.on('request', (r) => { if (own(r)) { open++; last = Date.now(); } }); for (const e of ['requestfinished', 'requestfailed']) p.on(e, (r) => { if (own(r)) { open--; last = Date.now(); } });
     const settled = async () => { await p.waitForTimeout(120); for (let i = 0; i < 100 && (open > 0 || Date.now() - last < 120); i++) await p.waitForTimeout(50); assert.ok(open <= 0, 'data must finish loading'); };
     await signIn(p, 'owner');
-    for (const v of ['Kitchen', 'Bills', 'Reports', 'Menu', 'Stock', 'Customers', 'Expenses', 'Staff', 'Tables and QR', 'Settings', /^Tables$/]) {
+    for (const v of ['Pulse', 'Kitchen', 'Bills', 'Reports', 'Menu', 'Stock', 'Customers', 'Expenses', 'Staff', 'Tables and QR', 'Settings', /^Tables$/]) {
       await view(p, v); await settled();
       const fits = async (n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
       await fits(String(v));

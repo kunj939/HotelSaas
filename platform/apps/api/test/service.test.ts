@@ -84,7 +84,7 @@ describe('demo restaurant for the team', () => {
     const outlet = (await call('demo-owner', `/v1/organizations/${demoOrg[0].id}/outlets`, undefined, true)).body.outlets[0];
     const at = async (p: string) => { const r = await call('demo-owner', `/v1/organizations/${demoOrg[0].id}/outlets/${outlet.id}${p}`, undefined, true); expect(r.status).toBe(200); return r.body; };
     const now = await at('/live');
-    expect(now.checks.filter((c: any) => c.status === 'open')).toHaveLength(5);
+    expect(now.checks.filter((c: any) => c.status === 'open')).toHaveLength(6);
     expect(now.orders.filter((o: any) => o.status === 'pending')).toHaveLength(2);
     expect((await call('x', '/v1/public/order/bloom-bistro', undefined, true)).body.online).toEqual({ delivery: true });
     expect((await at('/customers')).customers).toHaveLength(4);
@@ -489,6 +489,122 @@ describe('menu import and reports', () => {
     expect(await migrate(db, MIGRATIONS)).toEqual(['0003_growth.sql']);
     await back('0003_growth.sql'); await back('0002_operations.sql');
     expect(await migrate(db, MIGRATIONS)).toEqual(['0002_operations.sql', '0003_growth.sql']);
+  }, 30_000);
+});
+
+describe('service pulse', () => {
+  let at: string, dish: any, seats: any[];
+  const place = (path: string, body?: object, who = 'pulse') => call(who, at + path, body, true);
+  const good = async (path: string, body?: object) => { const r = await place(path, body); expect(r.body).not.toHaveProperty('error'); expect(r.status).toBe(200); return r.body; };
+  const guestOrder = (token: string, operationId: string, quantity = 2) => call('nobody', `/v1/public/tables/${token}/orders`, { operationId, lines: [{ itemId: dish.id, quantity }] }, true);
+  const serve = async (table: number, minutes = 12) => {
+    const o = await good('/orders', { operationId: op(), tableId: seats[table].id, channel: 'dine_in', lines: [{ itemId: dish.id, quantity: 1 }] });
+    await good(`/orders/${o.id}/advance`, { to: 'preparing' }); await good(`/orders/${o.id}/advance`, { to: 'ready' });
+    await root.query("UPDATE order_events SET at=(SELECT created_at FROM orders WHERE id=$1)+make_interval(mins=>$2::int) WHERE ref=$1 AND type='kitchen.ready'", [o.id, minutes]);
+    await good(`/orders/${o.id}/advance`, { to: 'served' });
+    return (await good(`/checks/${o.checkId}/settle`, pay(10_500))).invoice;
+  };
+  beforeAll(async () => {
+    const made = await createRestaurant(db, '00000000-0000-0000-0000-000000000000', { name: 'Pulse Cafe', city: 'Pune', slug: 'pulse-cafe', ownerName: 'Pia', ownerEmail: 'owner@pulse.test', password: DEMO_PASSWORD, tables: 4, plan: 'basic' });
+    at = `/v1/organizations/${made.organizationId}/outlets/${made.outletId}`;
+    const r = await app.inject({ method: 'POST', url: '/v1/auth/login', headers: { origin: ORIGIN }, payload: { email: 'owner@pulse.test', password: DEMO_PASSWORD } });
+    cookies.pulse = `tb_session=${r.cookies[0]!.value}`;
+    const { id: categoryId } = await good('/menu/categories', { name: 'All' });
+    dish = await good('/menu/items', { categoryId, name: 'Thali', foodType: 'veg', pricePaise: 10_000, station: 'Main kitchen' });
+    seats = (await good('/tables')).tables;
+  }, 30_000);
+  it('starts empty, without inventing a comparison', async () => {
+    const p = await good('/pulse');
+    expect(p.today).toEqual({ bills: 0, collected: 0, prep: { orders: 0, minutes: null } });
+    expect([p.before, p.days, p.top, p.modes, p.lowStock, p.soldOut, p.margins]).toEqual([null, [], [], [], [], [], null]);
+  });
+  it('carries one guest order through kitchen, bill and report exactly once', async () => {
+    const id = op(), first = await guestOrder(seats[0].token, id), again = await guestOrder(seats[0].token, id);
+    expect(again.body.id).toBe(first.body.id);
+    let l = await good('/live');
+    expect(l.orders.map((o: any) => [o.id, o.status])).toEqual([[first.body.id, 'pending']]);
+    expect((await good('/pulse')).today.collected).toBe(0);
+    await good(`/orders/${first.body.id}/decide`, { accept: true });
+    for (const to of ['preparing', 'ready', 'served']) await good(`/orders/${first.body.id}/advance`, { to });
+    l = await good('/live'); const o = l.orders[0];
+    for (const t of [o.acceptedAt, o.readyAt, o.servedAt]) expect(Date.parse(t)).toBeGreaterThan(Date.now() - 60_000);
+    const bill = pay(21_000, 'upi'), invoice = (await good(`/checks/${o.checkId}/settle`, bill)).invoice;
+    expect((await good(`/checks/${o.checkId}/settle`, bill)).invoice.id).toBe(invoice.id);
+    const p = await good('/pulse'), r = await good('/reports');
+    expect([p.today.bills, p.today.collected, p.today.prep.orders]).toEqual([1, 21_000, 1]);
+    expect([r.bills, r.collected]).toEqual([1, 21_000]);
+    expect(p.modes).toEqual([{ mode: 'upi', amount: 21_000 }]); expect(p.top).toEqual([{ name: 'Thali', quantity: 2, amount: 20_000 }]);
+    expect((await good('/live')).checks).toEqual([]);
+  });
+  it('measures the kitchen and compares with the same weekday up to the same time', async () => {
+    const old = [await serve(1, 10), await serve(1, 20)];
+    expect((await good('/pulse')).today.prep).toMatchObject({ orders: 3 });
+    // Move both a week back; one of them to later in the day than now, which must not count.
+    for (const [i, v] of old.entries()) {
+      const shift = i ? "interval '7 days'-interval '1 second'*(86399-extract(epoch FROM (now() AT TIME ZONE 'Asia/Kolkata')::time))" : "interval '7 days'";
+      await root.query(`UPDATE invoices SET business_date=business_date-7,created_at=now()-(${shift}) WHERE id=$1`, [v.id]);
+      await root.query(`UPDATE orders SET created_at=now()-(${shift}) WHERE check_id=(SELECT check_id FROM invoices WHERE id=$1)`, [v.id]);
+      await root.query("UPDATE order_events e SET at=o.created_at+make_interval(mins=>$2::int) FROM orders o JOIN invoices i ON i.check_id=o.check_id WHERE i.id=$1 AND e.ref=o.id AND e.type='kitchen.ready'", [v.id, i ? 20 : 10]);
+    }
+    const p = await good('/pulse');
+    expect(p.before).toEqual({ bills: 1, collected: 10_500, prep: { orders: 1, minutes: 10 } });
+    expect([p.today.bills, p.days.length, p.days[0].bills, p.days.at(-1).bills]).toEqual([1, 8, 2, 1]);
+  });
+  it('serves only the dishes that are ready, not those still cooking', async () => {
+    const o = await good('/orders', { operationId: op(), tableId: seats[2].id, channel: 'dine_in', lines: [{ itemId: dish.id, quantity: 1 }, { itemId: dish.id, quantity: 2 }] });
+    const items = async () => (await good('/live')).orders.find((x: any) => x.id === o.id).items;
+    await root.query("UPDATE order_items SET status='ready' WHERE id=$1", [(await items())[0].id]);
+    await good(`/orders/${o.id}/advance`, { to: 'served', readyOnly: true });
+    expect((await items()).map((i: any) => i.status)).toEqual(['served', 'new']);
+    expect((await place(`/orders/${o.id}/advance`, { to: 'served', readyOnly: true })).status).toBe(409);
+    for (const i of await items()) await good(`/items/${i.id}/cancel`, { reason: 'Test' });
+  });
+  it('leaves a cancelled bill out and tells the screens', async () => {
+    const v = await serve(2), before = await good('/live');
+    expect((await good('/pulse')).today.bills).toBe(2);
+    await good(`/invoices/${v.id}/cancel`, { reason: 'Test' });
+    expect((await good('/pulse')).today.collected).toBe(21_000);
+    expect((await good(`/live?since=${before.version}`)).changed).toBe(true);
+  });
+  it('warns about stock and sold-out dishes with the time they began', async () => {
+    const milk = await good('/stock/ingredients', { name: 'Milk', unit: 'ml', lowLevel: 1000 });
+    expect((await good('/pulse')).lowStock).toEqual([]); // nothing was ever entered
+    for (const [kind, quantity] of [['purchase', 3000], ['wastage', 2500], ['wastage', 100]] as const) await good('/stock/movements', { ingredientId: milk.id, kind, quantity });
+    const [low] = (await good('/pulse')).lowStock;
+    expect(low).toMatchObject({ name: 'Milk', quantity: 400, lowLevel: 1000, dishes: [] });
+    expect(Date.parse(low.since)).toBe((await root.query('SELECT at FROM stock_movements WHERE ingredient_id=$1 ORDER BY id OFFSET 1 LIMIT 1', [milk.id])).rows[0].at.getTime());
+    await good('/stock/movements', { ingredientId: milk.id, kind: 'purchase', quantity: 5000 }); expect((await good('/pulse')).lowStock).toEqual([]);
+    const { menu: version } = await good('/live');
+    await good(`/menu/items/${dish.id}/available`, { available: false });
+    const [out] = (await good('/pulse')).soldOut; expect(out.name).toBe('Thali'); expect(Date.parse(out.since)).toBeGreaterThan(Date.now() - 60_000);
+    expect((await good('/live')).menu).not.toBe(version);
+    await good(`/menu/items/${dish.id}/available`, { available: true }); expect((await good('/pulse')).soldOut).toEqual([]);
+  });
+  it('seats guests before they order, and frees only an empty table', async () => {
+    const { checkId } = await good(`/tables/${seats[3].id}/seat`, {});
+    expect((await place(`/tables/${seats[3].id}/seat`, {})).status).toBe(409);
+    expect((await good('/live')).checks).toMatchObject([{ id: checkId, status: 'open' }]);
+    const o = await good('/orders', { operationId: op(), tableId: seats[3].id, channel: 'dine_in', lines: [{ itemId: dish.id, quantity: 1 }] });
+    expect(o.checkId).toBe(checkId);
+    expect((await place(`/checks/${checkId}/release`, {})).status).toBe(409);
+    const item = (await good('/live')).orders[0].items[0]; await good(`/items/${item.id}/cancel`, { reason: 'Left' });
+    const again = await good(`/tables/${seats[3].id}/seat`, {}); await good(`/checks/${again.checkId}/release`, {});
+    expect((await good('/live')).checks).toEqual([]);
+  });
+  it('is only for people who may see reports, in their own restaurant', async () => {
+    for (const who of ['rival', 'owner']) for (const path of ['/pulse', '/live']) expect((await place(path, undefined, who)).status).toBe(404);
+    expect((await place(`/tables/${seats[0].id}/seat`, {}, 'rival')).status).toBe(404);
+    expect((await call('owner', `/tables/${seats[0].id}/seat`, {})).status).toBe(404); // another restaurant's table through your own address
+    for (const who of ['cashier', 'captain', 'chef']) expect((await call(who, '/pulse')).status).toBe(403);
+  });
+  it('shows margins only with the Premium plan and only for dishes with a full cost', async () => {
+    expect((await good('/pulse')).margins).toBeNull();
+    await root.query("UPDATE subscriptions SET plan_code='premium' WHERE outlet_id=$1", [at.split('/').at(-1)]);
+    const milk = (await good('/stock')).ingredients[0].id; await good('/stock/recipes', { itemId: dish.id, lines: [{ ingredientId: milk, quantity: 200 }] });
+    expect((await good('/pulse')).margins).toMatchObject({ dishes: [], unknown: 1 });
+    const { id: dairy } = await good('/suppliers', { name: 'Dairy' });
+    await good(`/suppliers/${dairy}/purchases`, { operationId: op(), date: (await good('/pulse')).date, lines: [{ ingredientId: milk, quantity: 1000, costPaise: 6000 }] });
+    expect((await good('/pulse')).margins).toMatchObject({ unknown: 0, dishes: [{ name: 'Thali', quantity: 4, sales: 40_000, cost: 4800 }] }); // 200 ml at 6 paise, four times
   });
 });
 

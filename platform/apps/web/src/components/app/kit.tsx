@@ -1,11 +1,11 @@
 'use client';
-import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type FormEvent, type ReactNode, type RefObject, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { can, type FeatureKey, FEATURES, hasFeature, planWith } from '@tablebloom/shared';
 import type { Live, Menu, Settings } from '@/lib/client';
 import type { useOfflineBills } from '@/lib/offline';
 
-export interface AppState { base: string; role: string; userName: string; live: Live | null; offline: boolean; bills: ReturnType<typeof useOfflineBills>; refresh: () => Promise<void>; menu: Menu; reloadMenu: () => Promise<void>; settings: Settings; reloadSettings: () => Promise<void>; print: (node: ReactNode) => void; say: (message: string, bad?: boolean) => void }
+export interface AppState { base: string; role: string; userName: string; live: Live | null; offline: boolean; bills: ReturnType<typeof useOfflineBills>; refresh: () => Promise<void>; /** When the server last answered. */ lastOk: RefObject<number>; go: (view: string) => void; menu: Menu; reloadMenu: () => Promise<void>; settings: Settings; reloadSettings: () => Promise<void>; print: (node: ReactNode) => void; say: (message: string, bad?: boolean) => void }
 const Ctx = createContext<AppState | null>(null);
 export const AppProvider = Ctx.Provider;
 export const useApp = () => { const c = useContext(Ctx); if (!c) throw new Error('Outside the app'); return c; };

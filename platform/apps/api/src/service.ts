@@ -82,10 +82,10 @@ async function openCheck(c: Scope, o: OrderInput): Promise<string> {
 const FROM = { preparing: ['new'], ready: ['new', 'preparing'], served: ['new', 'preparing', 'ready'] } as const;
 
 /** Moves an order's dishes forward. Ingredients leave stock once, when a dish first leaves "new". */
-async function advance(c: Scope, orderId: string, station: string | null, to: keyof typeof FROM) {
+async function advance(c: Scope, orderId: string, station: string | null, to: keyof typeof FROM, readyOnly = false) {
   const items = (await c.t.query(
     `SELECT i.id,i.status FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.id=$1 AND o.outlet_id=$2 AND o.status='accepted' AND ($3::text IS NULL OR i.station=$3) AND i.status=ANY($4) FOR UPDATE OF i`,
-    [orderId, c.outlet.id, station, FROM[to]])).rows;
+    [orderId, c.outlet.id, station, readyOnly ? ['ready'] : FROM[to]])).rows;
   if (!items.length) throw new ApiError(409, 'This ticket has already moved on.');
   await c.t.query('UPDATE order_items SET status=$2 WHERE id=ANY($1::uuid[])', [items.map((i) => i.id), to]);
   if (allows(c.outlet, 'advanced_inventory')) await c.t.query(
@@ -152,14 +152,18 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     const version = (await c.t.query('SELECT coalesce(max(id),0)::text AS v FROM order_events WHERE outlet_id=$1', [c.outlet.id])).rows[0].v;
     if (c.query.since === version) return { version, changed: false };
     const q = (sql: string) => c.t.query(sql, [c.outlet.id]).then((r) => r.rows);
-    const tables = await q(`SELECT id,name,floor,seats,assist FROM restaurant_tables WHERE outlet_id=$1 AND archived_at IS NULL ORDER BY floor,length(name),name`);
+    // Changes when the menu does, so a screen knows to load it again.
+    const menu = (await q(`SELECT coalesce((SELECT id FROM order_events WHERE outlet_id=$1 AND type LIKE 'menu.%' ORDER BY id DESC LIMIT 1),0)::text AS v`))[0].v;
+    const tables = await q(`SELECT id,name,floor,seats,assist,CASE WHEN assist IS NOT NULL THEN (SELECT max(v.at) FROM order_events v WHERE v.outlet_id=$1 AND v.ref=restaurant_tables.id AND v.type='table.assist') END AS "assistAt" FROM restaurant_tables WHERE outlet_id=$1 AND archived_at IS NULL ORDER BY floor,length(name),name`);
     const checks = await q(`SELECT c.id,c.table_id AS "tableId",t.name AS "tableName",c.channel,c.guest_name AS "guestName",c.guest_phone AS "guestPhone",c.address,c.opened_at AS "openedAt",c.status
       FROM checks c LEFT JOIN restaurant_tables t ON t.id=c.table_id WHERE c.outlet_id=$1 AND (c.status='open' OR EXISTS (
         SELECT 1 FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.check_id=c.id AND o.status='accepted' AND o.created_at>now()-interval '1 day' AND i.status IN ('new','preparing','ready')))`);
-    const orders = (await c.t.query(`SELECT o.id,o.check_id AS "checkId",o.kot_no AS "kotNo",o.source,o.status,o.note,o.created_at AS "createdAt",u.full_name AS "by",
+    const orders = (await c.t.query(`SELECT o.id,o.check_id AS "checkId",o.kot_no AS "kotNo",o.source,o.status,o.note,o.created_at AS "createdAt",e.accepted AS "acceptedAt",e.ready AS "readyAt",e.served AS "servedAt",u.full_name AS "by",
         (SELECT json_agg(json_build_object('id',i.id,'name',i.name,'variant',i.variant,'addons',i.addons,'station',i.station,'quantity',i.quantity,'unitPaise',i.unit_paise,'status',i.status) ORDER BY i.position) FROM order_items i WHERE i.order_id=o.id) AS items
-      FROM orders o LEFT JOIN users u ON u.id=o.created_by WHERE o.outlet_id=$1 AND o.check_id=ANY($2::uuid[]) AND o.status<>'rejected' ORDER BY o.created_at,o.kot_no`, [c.outlet.id, checks.map((x) => x.id)])).rows;
-    return { version, changed: true, now: new Date().toISOString(), tables, checks, orders };
+      FROM orders o LEFT JOIN users u ON u.id=o.created_by
+      CROSS JOIN LATERAL (SELECT min(at) FILTER (WHERE type='order.accepted') AS accepted,max(at) FILTER (WHERE type='kitchen.ready') AS ready,max(at) FILTER (WHERE type='kitchen.served') AS served FROM order_events v WHERE v.outlet_id=$1 AND v.ref=o.id) e
+      WHERE o.outlet_id=$1 AND o.check_id=ANY($2::uuid[]) AND o.status<>'rejected' ORDER BY o.created_at,o.kot_no`, [c.outlet.id, checks.map((x) => x.id)])).rows;
+    return { version, changed: true, now: new Date().toISOString(), menu, tables, checks, orders };
   });
 
   on('POST', '/orders', 'order', z.object({ operationId, checkId: uuid.optional(), tableId: uuid.optional(), channel: z.enum(['dine_in', 'takeaway', 'delivery']), guest: guest.optional(), lines, note: z.string().trim().max(300).default('') }),
@@ -170,9 +174,10 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     if (!c.body.accept) await releaseIfEmpty(c, o.check_id);
     await event(c, c.body.accept ? 'order.accepted' : 'order.rejected', c.params.id); return { ok: true };
   });
-  on('POST', '/orders/:id/advance', null, z.object({ to: z.enum(['preparing', 'ready', 'served']), station: z.string().max(40).nullable().default(null) }), async (c) => {
+  on('POST', '/orders/:id/advance', null, z.object({ to: z.enum(['preparing', 'ready', 'served']), station: z.string().max(40).nullable().default(null),
+    /** Leaves dishes that are still cooking where they are. */ readyOnly: z.boolean().default(false) }), async (c) => {
     if (!can(c.role, 'kitchen') && !(c.body.to === 'served' && can(c.role, 'order'))) throw new ApiError(403, 'Your role does not allow this. Ask a manager.');
-    await advance(c, c.params.id!, c.body.station, c.body.to); return { ok: true };
+    await advance(c, c.params.id!, c.body.station, c.body.to, c.body.readyOnly); return { ok: true };
   });
   on('POST', '/items/:id/cancel', 'order', z.object({ reason: text('a reason', 200) }), async (c) => {
     const i = (await c.t.query(`SELECT i.id,i.status,o.check_id FROM order_items i JOIN orders o ON o.id=i.order_id WHERE i.id=$1 AND i.outlet_id=$2`, [c.params.id, c.outlet.id])).rows[0];
@@ -199,6 +204,20 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     } else await c.t.query('UPDATE checks SET table_id=$2 WHERE id=$1', [from.id, c.body.tableId]);
     await audit(c, target ? 'check.merge' : 'check.move', { check: from.id, table: c.body.tableId });
     await event(c, 'check.moved', from.id); return { ok: true };
+  });
+  // Guests who have sat down but not ordered yet.
+  on('POST', '/tables/:id/seat', 'order', null, async (c) => {
+    if (!(await c.t.query('SELECT 1 FROM restaurant_tables WHERE id=$1 AND outlet_id=$2 AND archived_at IS NULL FOR UPDATE', [c.params.id, c.outlet.id])).rowCount) throw new ApiError(404, 'Table not found');
+    if ((await c.t.query(`SELECT 1 FROM checks WHERE table_id=$1 AND status='open'`, [c.params.id])).rowCount) throw new ApiError(409, 'This table is already taken.');
+    const { id } = (await c.t.query(`INSERT INTO checks(organization_id,outlet_id,table_id,channel) VALUES($1,$2,$3,'dine_in') RETURNING id`, [c.org, c.outlet.id, c.params.id])).rows[0];
+    await event(c, 'table.seated', c.params.id); return { checkId: id };
+  });
+  on('POST', '/checks/:id/release', 'order', null, async (c) => {
+    if (!(await c.t.query(`SELECT 1 FROM checks WHERE id=$1 AND outlet_id=$2 AND status='open' FOR UPDATE`, [c.params.id, c.outlet.id])).rowCount) throw new ApiError(409, 'This table is already free.');
+    await releaseIfEmpty(c, c.params.id!);
+    if ((await c.t.query(`SELECT 1 FROM checks WHERE id=$1 AND status='open'`, [c.params.id])).rowCount) throw new ApiError(409, 'This table has an order. Bill it, or cancel its dishes first.');
+    await c.t.query('UPDATE restaurant_tables SET assist=NULL WHERE id=(SELECT table_id FROM checks WHERE id=$1)', [c.params.id]);
+    await event(c, 'table.released', c.params.id); return { ok: true };
   });
   on('POST', '/tables/:id/assisted', 'order', null, async (c) => {
     await c.t.query('UPDATE restaurant_tables SET assist=NULL WHERE id=$1 AND outlet_id=$2', [c.params.id, c.outlet.id]);
@@ -289,7 +308,8 @@ export function serviceRoutes(app: FastifyInstance, db: Db, cfg: Config) {
     if (!i) throw new ApiError(409, 'This bill is already cancelled.');
     if (i.snapshot.guest.phone) await c.t.query('UPDATE customers SET visits=greatest(visits-1,0),spent_paise=spent_paise-$3 WHERE outlet_id=$1 AND phone=$2', [c.outlet.id, i.snapshot.guest.phone, i.total_paise]);
     await c.t.query(`INSERT INTO loyalty_transactions(organization_id,outlet_id,customer_id,invoice_id,kind,points) SELECT $1,$2,customer_id,$3,'reversed',-sum(points) FROM loyalty_transactions WHERE invoice_id=$3 GROUP BY customer_id HAVING sum(points)<>0`, [c.org, c.outlet.id, c.params.id]);
-    await audit(c, 'invoice.cancel', { number: i.number, reason: c.body.reason }); return { ok: true };
+    await audit(c, 'invoice.cancel', { number: i.number, reason: c.body.reason });
+    await event(c, 'invoice.cancelled', c.params.id); return { ok: true };
   });
 
   // Guests. The code on the table is the only credential, so guests see their table and the orders they know the ID of.

@@ -38,7 +38,7 @@ beforeAll(async () => {
   await boot.end();
   root = new pg.Pool({ connectionString: `postgres://postgres:postgres@127.0.0.1:${port}/tb`, max: 2 });
   db = createPool(`postgres://tb:tb@127.0.0.1:${port}/tb`);
-  expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql']);
+  expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql', '0007_service_pulse.sql']);
 
   const org = async (name: string) => (await root.query('INSERT INTO organizations(name) VALUES($1) RETURNING id', [name])).rows[0].id as string;
   const outlet = async (o: string, slug: string) => (await root.query('INSERT INTO outlets(organization_id,slug,name) VALUES($1,$2,$2) RETURNING id', [o, slug])).rows[0].id as string;
@@ -393,7 +393,7 @@ describe('tenant isolation', () => {
 describe('migrations', () => {
   it('can run again, and can be rolled back and reapplied', async () => {
     expect(await migrate(db, MIGRATIONS)).toEqual([]);
-    for (const f of ['0006_yearly_prices.sql', '0005_online_orders.sql', '0004_plan_payments.sql', '0003_growth.sql', '0002_operations.sql', '0001_foundation.sql']) await db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
-    expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql']);
-  });
+    for (const f of ['0007_service_pulse.sql', '0006_yearly_prices.sql', '0005_online_orders.sql', '0004_plan_payments.sql', '0003_growth.sql', '0002_operations.sql', '0001_foundation.sql']) await db.query(await readFile(path.join(MIGRATIONS, 'rollback', f), 'utf8'));
+    expect(await migrate(db, MIGRATIONS)).toEqual(['0001_foundation.sql', '0002_operations.sql', '0003_growth.sql', '0004_plan_payments.sql', '0005_online_orders.sql', '0006_yearly_prices.sql', '0007_service_pulse.sql']);
+  }, 30_000);
 });

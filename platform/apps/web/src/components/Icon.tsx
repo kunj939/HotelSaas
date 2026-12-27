@@ -1,5 +1,7 @@
 /** Line icons on a 24px grid. One weight everywhere, drawn in the colour of the text around them. */
 const PATHS = {
+  pulse: 'M3 12h4l3-7 4 14 3-7h4',
+  table: 'M4 9h16M6 9v10M18 9v10M4 9V6h16v3',
   pos: 'M4 4h16v11H4zM9 20h6M12 15v5M8 8h4M8 11h8',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2',
   menu: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6',

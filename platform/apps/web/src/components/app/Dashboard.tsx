@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { can, type Permission } from '@tablebloom/shared';
 import { type Menu, request, RequestError, type Settings, useLive } from '@/lib/client';
 import { Icon, type IconName } from '../Icon';
@@ -11,11 +11,13 @@ import { forgetCopies, prepareOffline, saved, unsentAnywhere, useOfflineBills } 
 import { CustomersTabs, ReportsTabs, SettingsTabs, StockTabs } from './Growth';
 import { BillsPage, ExpensesPage, MenuPage, StaffPage, TablesPage } from './Office';
 import { OfflinePage } from './Offline';
+import { Pulse } from './Pulse';
 import { Floor, Kitchen } from './Service';
 import { useBell } from './useBell';
 
 const Expenses = () => <Gate title="Expenses" feature="expense_management" why="Record rent, gas, repairs and other costs, and see them in your reports."><ExpensesPage /></Gate>;
 const VIEWS: { id: string; name: string; icon: IconName; needs: Permission; View: () => React.ReactNode }[] = [
+  { id: 'pulse', icon: 'pulse', name: 'Pulse', needs: 'reports', View: Pulse },
   { id: 'tables', icon: 'dining', name: 'Tables', needs: 'order', View: Floor }, { id: 'kitchen', icon: 'kitchen', name: 'Kitchen', needs: 'kitchen', View: Kitchen }, { id: 'bills', icon: 'captain', name: 'Bills', needs: 'bill', View: BillsPage },
   { id: 'reports', icon: 'chart', name: 'Reports', needs: 'reports', View: ReportsTabs }, { id: 'menu', icon: 'menu', name: 'Menu', needs: 'manage', View: MenuPage }, { id: 'stock', icon: 'stock', name: 'Stock', needs: 'stock', View: StockTabs },
   { id: 'customers', icon: 'guests', name: 'Customers', needs: 'bill', View: CustomersTabs }, { id: 'expenses', icon: 'wallet', name: 'Expenses', needs: 'reports', View: Expenses }, { id: 'staff', icon: 'staff', name: 'Staff', needs: 'manage', View: StaffPage },
@@ -56,7 +58,7 @@ const Notice = ({ text, retry, label = 'Try again' }: { text: string; retry?: ()
 
 function Workspace({ place, places, choose }: { place: Place; places: Place[]; choose: (i: number) => void }) {
   const { base, role } = place;
-  const { live, offline, ended, refresh } = useLive(base);
+  const { live, offline, ended, refresh, lastOk } = useLive(base);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState('');
@@ -70,6 +72,9 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   const reloadSettings = useCallback(async () => setSettings(await saved(`${base}/settings`, () => request<Settings>(`${base}/settings`))), [base]);
   const start = useCallback(() => { setError(''); Promise.all([reloadMenu(), reloadSettings()]).catch((e: Error) => setError(e.message)); }, [reloadMenu, reloadSettings]);
   useEffect(start, [start]);
+  // Someone changed the menu on another device: load it again.
+  const menuAt = useRef<string | undefined>(undefined);
+  useEffect(() => { if (!live?.menu) return; if (menuAt.current && menuAt.current !== live.menu) reloadMenu().catch(() => { menuAt.current = undefined; }); menuAt.current = live.menu; }, [live?.menu, reloadMenu]);
   useEffect(() => { if (ended) location.replace('/login'); }, [ended]);
   useEffect(() => { if (!message) return; const t = setTimeout(() => setMessage(null), message.bad ? 8000 : 3500); return () => clearTimeout(t); }, [message]);
   const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
@@ -85,7 +90,7 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   const nav: NavItem[] = views.map(({ id, name, icon }) => ({ id, name, icon, badge: id === 'tables' ? waiting : 0 }));
   if (can(role, 'bill') && (offline || bills.queue.length > 0 || view === 'offline')) nav.unshift({ id: 'offline', name: 'Offline bills', icon: 'captain', badge: bills.queue.length, alert: true });
   return (
-    <AppProvider value={{ base, role, userName: place.userName, live, offline, bills, refresh: () => refresh(true), menu, reloadMenu, settings, reloadSettings, print, say }}>
+    <AppProvider value={{ base, role, userName: place.userName, live, offline, bills, refresh: () => refresh(true), lastOk, go, menu, reloadMenu, settings, reloadSettings, print, say }}>
       <div id="screen" className="min-h-dvh [--bar:112px] xl:[--bar:64px]">
         <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:gap-x-3 xl:px-6 xl:flex-nowrap xl:content-center">
           <LogoMark className="text-[22px]" />

@@ -44,11 +44,18 @@ async function addLiveService(c: Scope) {
       await t.query('INSERT INTO order_items(organization_id,outlet_id,order_id,menu_item_id,name,variant,station,quantity,unit_paise,status,position) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
         [...at, order, d.id, name, size?.name ?? '', d.station, quantity, size?.pricePaise ?? d.price_paise, status, i]);
     }
+    // The times a real kitchen would leave behind.
+    const mark = (type: string, ago: number) => t.query('INSERT INTO order_events(organization_id,outlet_id,type,ref,at) VALUES($1,$2,$3,$4,now()-make_interval(mins=>$5::int))', [...at, type, order, ago]);
+    const has = (s: Dish[2]) => o.dishes.some(([, , x]) => x === s);
+    if (has('ready') || has('served')) await mark('kitchen.ready', Math.max(1, o.minutes - 8));
+    if (has('served')) await mark('kitchen.served', Math.max(1, o.minutes - 10));
   }
   await t.query('INSERT INTO order_links(slug,organization_id,outlet_id,delivery) SELECT slug,organization_id,id,true FROM outlets WHERE id=$1', [outlet.id]);
   const online = await placeOrder(c, { operationId: 'sample-online-order', source: 'qr', channel: 'delivery', note: 'Please ring the bell', guest: { name: 'Neha (sample)', phone: '9000000001', address: '4 Sample Colony, Jaipur' }, lines: [{ itemId: menu.get('Butter Chicken').id, quantity: 1, variant: 'Full', addons: [] }, { itemId: menu.get('Garlic Naan').id, quantity: 3, variant: '', addons: [] }] });
   await t.query("UPDATE orders SET created_at=now()-interval '2 minutes' WHERE id=$1", [online.id]);
   await t.query(`UPDATE restaurant_tables SET assist='bill' WHERE id=$1`, [tables.get('7')]);
+  await t.query(`INSERT INTO order_events(organization_id,outlet_id,type,ref,at) VALUES($1,$2,'table.assist',$3,now()-interval '3 minutes')`, [...at, tables.get('7')]);
+  await t.query(`INSERT INTO checks(organization_id,outlet_id,table_id,channel,opened_at) VALUES($1,$2,$3,'dine_in',now()-interval '4 minutes')`, [...at, tables.get('4')]);
   for (const [i, g] of GUESTS.entries()) await t.query('INSERT INTO customers(organization_id,outlet_id,name,phone,visits,spent_paise,last_visit) VALUES($1,$2,$3,$4,$5,$6,now()-make_interval(days=>$7::int))', [...at, ...g, i * 3 + 1]);
   const past = (await t.query(`SELECT o.id,o.created_at FROM orders o JOIN checks c ON c.id=o.check_id WHERE o.outlet_id=$1 AND c.status='closed' ORDER BY o.created_at DESC LIMIT 60`, [outlet.id])).rows;
   for (const [i, [rating, comment]] of OPINIONS.entries()) { const o = past[i * 7 + 5]; if (o) await t.query('INSERT INTO feedback(organization_id,outlet_id,order_id,rating,comment,created_at) VALUES($1,$2,$3,$4,$5,$6)', [...at, o.id, rating, comment, o.created_at]); }

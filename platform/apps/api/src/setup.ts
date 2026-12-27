@@ -81,15 +81,19 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
       : await c.t.query('INSERT INTO menu_items(outlet_id,category_id,name,description,food_type,price_paise,station,available,variants,addons,organization_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id', [...v, c.org]);
     if (!rows[0]) throw new ApiError(404, 'Dish not found');
     await audit(c, 'menu.save', { item: rows[0].id, pricePaise: b.pricePaise });
+    await event(c, 'menu.changed', rows[0].id);
     return rows[0];
   });
   on('POST', '/menu/items/:id/available', 'order', z.object({ available: z.boolean() }), async (c) => {
-    await c.t.query('UPDATE menu_items SET available=$3 WHERE outlet_id=$1 AND id=$2', [c.outlet.id, c.params.id, c.body.available]);
+    const { rowCount } = await c.t.query('UPDATE menu_items SET available=$3 WHERE outlet_id=$1 AND id=$2 AND available<>$3', [c.outlet.id, c.params.id, c.body.available]);
+    // The other screens load the menu again, and Service Pulse knows since when the dish is sold out.
+    if (rowCount) await event(c, c.body.available ? 'menu.available' : 'menu.soldout', c.params.id);
     return { ok: true };
   });
   on('POST', '/menu/items/:id/archive', 'manage', null, async (c) => {
     await c.t.query('UPDATE menu_items SET archived_at=now() WHERE outlet_id=$1 AND id=$2', [c.outlet.id, c.params.id]);
     await audit(c, 'menu.archive', { item: c.params.id });
+    await event(c, 'menu.changed', c.params.id);
     return { ok: true };
   });
   // Every row is checked first. Nothing is saved unless all of them are valid.
@@ -106,6 +110,7 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
     }
     for (const r of good) await c.t.query('INSERT INTO menu_items(organization_id,outlet_id,category_id,name,food_type,price_paise,station) VALUES($1,$2,$3,$4,$5,$6,$7)', [c.org, c.outlet.id, ids.get(r.category), r.name, r.type, Math.round(r.price * 100), r.station]);
     await audit(c, 'menu.import', { count: good.length });
+    await event(c, 'menu.changed');
     return { imported: good.length };
   });
 

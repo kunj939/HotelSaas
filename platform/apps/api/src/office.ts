@@ -2,7 +2,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from './db';
-import { audit, businessDate, outletRoutes, parse, text, uuid } from './http';
+import { audit, businessDate, event, outletRoutes, parse, text, uuid } from './http';
 import { ApiError } from './security';
 
 export function officeRoutes(app: FastifyInstance, db: Db) {
@@ -28,6 +28,7 @@ export function officeRoutes(app: FastifyInstance, db: Db) {
     const change = b.kind === 'purchase' ? b.quantity : b.kind === 'wastage' ? -b.quantity : b.quantity - now;
     await c.t.query('INSERT INTO stock_movements(organization_id,outlet_id,ingredient_id,kind,quantity,note,user_id) VALUES($1,$2,$3,$4,$5,$6,$7)', [c.org, c.outlet.id, b.ingredientId, b.kind, change, b.note, c.userId]);
     await audit(c, 'stock.' + b.kind, { ingredient: b.ingredientId, change });
+    await event(c, 'stock.changed', b.ingredientId);
     return { quantity: now + change };
   });
   on('POST', '/stock/recipes', 'stock', z.object({ itemId: uuid, lines: z.array(z.object({ ingredientId: uuid, quantity: z.number().int().min(1).max(1_000_000) })).max(40) }), async (c) => {

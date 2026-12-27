@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { billTotals, can, normaliseMobile, PAY_MODES, type PayMode } from '@tablebloom/shared';
 import { type Check, clock, describe, type Invoice, type LiveOrder, type LiveTable, type MenuItem, newOperation, type OrderItem, request, RequestError, rupees, toPaise } from '@/lib/client';
+import { WAITS } from '@/lib/pulse';
 import { FoodMark } from '../FoodMark';
 import { Icon } from '../Icon';
 import { DishCard } from './DishCard';
@@ -11,22 +12,24 @@ import { SendBill } from './SendBill';
 import { KotSlip, Receipt } from './slips';
 import { ASSIST } from './useBell';
 
-type Seat = { tableId?: string; checkId?: string; channel: Check['channel']; title: string };
+export type Seat = { tableId?: string; checkId?: string; channel: Check['channel']; title: string; /** Opens the payment form at once. */ bill?: boolean };
 export const placeOf = (c?: Check) => (!c ? 'Order' : c.tableName ? `Table ${c.tableName}` : `${c.channel === 'delivery' ? 'Delivery' : 'Takeaway'}${c.guestName ? `, ${c.guestName}` : ''}`);
 const activeItems = (orders: LiveOrder[]) => orders.filter((o) => o.status === 'accepted').flatMap((o) => o.items).filter((i) => i.status !== 'cancelled');
 const sum = (items: OrderItem[]) => items.reduce((n, i) => n + i.quantity * i.unitPaise, 0);
 
-type State = 'free' | 'waiting' | 'ready' | 'kitchen' | 'bill';
+type State = 'free' | 'seated' | 'waiting' | 'ready' | 'kitchen' | 'bill';
 const STATES: Record<State, { label: string; chip: string; card: string; mark: string }> = {
   waiting: { label: 'Guest order waiting', chip: 'To accept', card: 'border-brand bg-[#fdece6]', mark: 'bg-brand' },
   ready: { label: 'Ready to serve', chip: 'Ready to serve', card: 'border-ok bg-[#e6f4ee]', mark: 'bg-ok' },
   kitchen: { label: 'In the kitchen', chip: 'In the kitchen', card: 'border-[#d98a12] bg-[#fdf5e6]', mark: 'bg-[#d98a12]' },
   bill: { label: 'Served, bill due', chip: 'Bill due', card: 'border-[#2a78d6] bg-[#edf4fc]', mark: 'bg-[#2a78d6]' },
+  seated: { label: 'Seated, no order', chip: 'Seated', card: 'border-ink/50 bg-white', mark: 'bg-ink' },
   free: { label: 'Free', chip: 'Free', card: 'border-line bg-white hover:bg-surface', mark: 'bg-[#c9ccd1]' },
 };
 function stateOf(orders: LiveOrder[]): State {
   const items = activeItems(orders);
   if (orders.some((o) => o.status === 'pending')) return 'waiting';
+  if (!items.length) return 'seated';
   if (items.some((i) => i.status === 'ready')) return 'ready';
   return items.some((i) => i.status !== 'served') ? 'kitchen' : 'bill';
 }
@@ -113,9 +116,9 @@ interface Draft { channel?: 'takeaway' | 'delivery'; operationId: string; lines:
 const fresh = (): Draft => ({ operationId: newOperation(), lines: [], note: '', guest: { name: '', phone: '', address: '' } });
 
 const CHANNEL = { takeaway: 'Takeaway', delivery: 'Delivery' };
-const DISH = { waiting: ['Waiting', 'bg-[#fdece6] text-brand-dark'], new: ['Sent', 'bg-surface text-muted'], preparing: ['Cooking', 'bg-[#fdf5e6] text-warn'], ready: ['Ready', 'bg-[#e6f4ee] text-[#0f6b47]'], served: ['Served', 'bg-surface text-muted'], cancelled: ['Cancelled', 'bg-surface text-muted'] } as const;
+export const DISH = { waiting: ['Waiting', 'bg-[#fdece6] text-brand-dark'], new: ['Sent', 'bg-surface text-muted'], preparing: ['Cooking', 'bg-[#fdf5e6] text-warn'], ready: ['Ready', 'bg-[#e6f4ee] text-[#0f6b47]'], served: ['Served', 'bg-surface text-muted'], cancelled: ['Cancelled', 'bg-surface text-muted'] } as const;
 
-function Pos({ seat, back }: { seat: Seat; back: () => void }) {
+export function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   const { base, live, refresh, menu, print, say, settings } = useApp();
   const { busy, act } = useAction();
   const key = `tb-draft:${base}:${seat.checkId ?? seat.tableId ?? seat.channel}`;
@@ -127,7 +130,7 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
   const [find, setFind] = useState('');
   const [veg, setVeg] = useState(false);
   const [pick, setPick] = useState<MenuItem | null>(null);
-  const [panel, setPanel] = useState<'bill' | 'move' | null>(null);
+  const [panel, setPanel] = useState<'bill' | 'move' | null>(seat.bill ? 'bill' : null);
   const [cancel, setCancel] = useState<OrderItem | null>(null);
   const [done, setDone] = useState<Invoice | null>(null);
   const search = useRef<HTMLInputElement>(null), bill = useRef<HTMLElement>(null);
@@ -219,7 +222,7 @@ function Pos({ seat, back }: { seat: Seat; back: () => void }) {
                   {i.status !== 'cancelled' ? <button aria-label={`Cancel ${i.name}`} title="Cancel this dish" onClick={() => setCancel(i)} className="-mr-1.5 grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink"><Icon name="close" className="size-4" /></button> : <span className="-mr-1.5 size-9 shrink-0" />}
                 </div>); })}
               {o.note && <p className="mt-1 text-sm font-medium text-warn">Note: {o.note}</p>}
-              {o.status === 'accepted' && o.items.some((i) => i.status === 'ready') && <button disabled={busy} className="btn-sm-line mt-1.5 w-full" onClick={() => act(async () => { await request(`${base}/orders/${o.id}/advance`, { to: 'served' }); await refresh(); })}>Mark served</button>}
+              {o.status === 'accepted' && o.items.some((i) => i.status === 'ready') && <button disabled={busy} className="btn-sm-line mt-1.5 w-full" onClick={() => act(async () => { await request(`${base}/orders/${o.id}/advance`, { to: 'served', readyOnly: true }); await refresh(); })}>Mark served</button>}
             </div>
           ))}
           {draft.lines.length > 0 && <section aria-label="New items" className="rounded-xl border-2 border-brand-dark/30 bg-soft px-3.5 pt-3 pb-3.5">
@@ -334,7 +337,7 @@ export function Kitchen() {
   return (
     <Page title="Kitchen" action={<div className="flex gap-2"><select aria-label="Station" value={station} onChange={(e) => setStation(e.target.value)} className="field w-auto"><option value="">All stations</option>{stations.map((s) => <option key={s}>{s}</option>)}</select><button className="btn-sm-line" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}>Full screen</button></div>}>
       {tickets.length ? <ul className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">{tickets.map((o) => {
-        const min = Math.max(0, Math.floor((Date.now() - Date.parse(o.createdAt)) / 60_000)), late = min >= 15;
+        const min = Math.max(0, Math.floor((Date.now() - Date.parse(o.createdAt)) / 60_000)), late = min >= WAITS.kitchen[0];
         const next = o.items.some((i) => i.status === 'new') ? 'preparing' : o.items.some((i) => i.status === 'preparing') ? 'ready' : 'served';
         const place = placeOf(live.checks.find((c) => c.id === o.checkId));
         return (

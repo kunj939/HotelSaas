@@ -7,10 +7,10 @@ export interface MenuItem { id: string; categoryId: string; name: string; descri
 export interface Menu { categories: { id: string; name: string }[]; items: MenuItem[] }
 export type ItemStatus = 'new' | 'preparing' | 'ready' | 'served' | 'cancelled';
 export interface OrderItem { id: string; name: string; variant: string; addons: string[]; station: string; quantity: number; unitPaise: number; status: ItemStatus }
-export interface LiveOrder { id: string; checkId: string; kotNo: number; source: 'staff' | 'qr'; status: 'pending' | 'accepted'; note: string; createdAt: string; by: string | null; items: OrderItem[] }
+export interface LiveOrder { id: string; checkId: string; kotNo: number; source: 'staff' | 'qr'; status: 'pending' | 'accepted'; note: string; createdAt: string; acceptedAt?: string | null; readyAt?: string | null; servedAt?: string | null; by: string | null; items: OrderItem[] }
 export interface Check { id: string; tableId: string | null; tableName: string | null; channel: 'dine_in' | 'takeaway' | 'delivery'; guestName: string | null; guestPhone: string | null; address: string | null; openedAt: string; status: 'open' | 'closed' }
-export interface LiveTable { id: string; name: string; floor: string; seats: number; assist: 'waiter' | 'water' | 'bill' | null }
-export interface Live { version: string; now: string; tables: LiveTable[]; checks: Check[]; orders: LiveOrder[] }
+export interface LiveTable { id: string; name: string; floor: string; seats: number; assist: 'waiter' | 'water' | 'bill' | null; assistAt?: string | null }
+export interface Live { version: string; now: string; /** Changes when the menu does. */ menu?: string; /** Server clock minus this device's clock, in milliseconds. */ skew: number; tables: LiveTable[]; checks: Check[]; orders: LiveOrder[] }
 export interface Settings { name: string; city: string | null; address: string | null; phone: string | null; gstin: string | null; taxBp: number; qrOrdering: boolean; billPrefix: string; receiptMm: 58 | 80; loyaltyBp: number; timezone: string; /** Missing only in a copy saved for offline use by an older version. */ plan?: PlanCode }
 export interface Invoice {
   id: string; number: string; date: string; createdAt: string; subtotal: number; discount: number; cgst: number; sgst: number; roundOff: number; total: number;
@@ -50,28 +50,30 @@ export function useLive(base: string) {
   const [live, setLive] = useState<Live | null>(null);
   const [offline, setOffline] = useState(false);
   const [ended, setEnded] = useState(false);
-  const version = useRef(''), latest = useRef(0);
+  const version = useRef(''), latest = useRef(0), lastOk = useRef(0), failures = useRef(0);
   const refresh = useCallback(async (full = false) => {
     const mine = ++latest.current;
     try {
       const r = await request<Live & { changed: boolean }>(`${base}/live${!full && version.current ? `?since=${version.current}` : ''}`);
       if (mine !== latest.current) return; // a newer request has started; its answer wins
-      setOffline(false);
-      if (r.changed) { version.current = r.version; setLive(r); }
+      setOffline(false); lastOk.current = Date.now(); failures.current = 0;
+      if (r.changed) { version.current = r.version; setLive({ ...r, skew: Date.parse(r.now) - Date.now() }); }
     } catch (e) {
       if (mine !== latest.current) return;
-      if (e instanceof RequestError && e.status === 401) setEnded(true); else setOffline(true);
+      if (e instanceof RequestError && e.status === 401) setEnded(true); else { failures.current++; setOffline(true); }
     }
   }, [base]);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>, stopped = false, n = 0;
-    const loop = async () => { await refresh(n++ % 12 === 0); if (!stopped) timer = setTimeout(loop, 2000); };
+    const loop = async () => { await refresh(n++ % 12 === 0); if (!stopped) timer = setTimeout(loop, Math.min(10_000, 2000 * 2 ** failures.current)); };
     void loop();
     const wake = () => void refresh(true);
-    window.addEventListener('online', wake);
-    return () => { stopped = true; clearTimeout(timer); window.removeEventListener('online', wake); };
+    // Browsers slow down hidden pages, so catch up at once when this one is looked at again.
+    const seen = () => { if (!document.hidden) wake(); };
+    window.addEventListener('online', wake); document.addEventListener('visibilitychange', seen);
+    return () => { stopped = true; clearTimeout(timer); window.removeEventListener('online', wake); document.removeEventListener('visibilitychange', seen); };
   }, [refresh]);
-  return { live, offline, ended, refresh };
+  return { live, offline, ended, refresh, lastOk };
 }
 
 export function useLoad<T>(path: string | null) {

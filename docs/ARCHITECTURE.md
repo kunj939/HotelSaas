@@ -30,7 +30,7 @@ NestJS was considered. Its structure costs more than it returns at this size.
 | `platform/apps/web` | Website, sandbox, restaurant app (`/app`), team screen (`/admin`) and guest menu (`/t/<code>`) |
 | `platform/e2e` | Full-stack browser check |
 
-In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `admin.ts` is for TableBloom's own team, and `plans.ts` for plan prices and subscriptions. `http.ts` checks membership and permission for all of them.
+In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `pulse.ts` holds the day's figures for Service Pulse; its rules for states, alerts and explanations are in `apps/web/src/lib/pulse.ts`. `admin.ts` is for TableBloom's own team, and `plans.ts` for plan prices and subscriptions. `http.ts` checks membership and permission for all of them.
 
 ## Rules
 
@@ -44,7 +44,7 @@ In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.t
 
 ## Live screens
 
-Screens ask `GET /live?since=<version>` every two seconds. If anything changed they receive the complete current state, so a screen that was offline cannot miss a ticket. Server-Sent Events could reduce requests later.
+Screens ask `GET /live?since=<version>` every two seconds. If anything changed they receive the complete current state, so a screen that was offline cannot miss a ticket. Server-Sent Events could reduce requests later. After a failure a screen asks again after 4, 8 and then every 10 seconds, and at once when the browser comes back online or the page is looked at again. Service Pulse shows "Live", "Out of date" (no answer for 15 seconds) or "Offline" from the time of the last answer. `menu` in the answer changes with the menu, so other devices load it again.
 
 ## Offline billing
 

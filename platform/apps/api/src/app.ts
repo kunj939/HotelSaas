@@ -12,6 +12,7 @@ import { growthRoutes } from './growth';
 import { officeRoutes } from './office';
 import { paymentRoutes, PAYU_RETURN } from './payments';
 import { planRoutes } from './plans';
+import { pulseRoutes } from './pulse';
 import { serviceRoutes } from './service';
 import { newPassword, setupRoutes } from './setup';
 import { ApiError, checkPassword, endSession, hashPassword, rateLimit, requireActor, startSession } from './security';
@@ -138,5 +139,6 @@ export function buildApp(cfg: Config, db: Db) {
   serviceRoutes(app, db, cfg);
   officeRoutes(app, db);
   growthRoutes(app, db);
+  pulseRoutes(app, db);
   return app;
 }
