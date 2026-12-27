@@ -15,7 +15,8 @@ Browser ── Vercel (Next.js)
 | Next.js, static marketing pages | Pages load even when the API is asleep or down |
 | Fastify, one service | Small, typed and cheap to run; a modular monolith needs no more |
 | Plain SQL with `pg` | Row-level security, locks and constraints stay visible |
-| Shared package | Prices and form rules are defined once for website and API |
+| Shared package | Plan features and form rules are defined once for website and API |
+| Prices in the `plans` table | The team changes them in `/admin`. Website pages keep their last good prices when the API is asleep |
 | `/v1` through Vercel | The sign-in cookie is first-party |
 
 NestJS was considered. Its structure costs more than it returns at this size.
@@ -29,7 +30,7 @@ NestJS was considered. Its structure costs more than it returns at this size.
 | `platform/apps/web` | Website, sandbox, restaurant app (`/app`), team screen (`/admin`) and guest menu (`/t/<code>`) |
 | `platform/e2e` | Full-stack browser check |
 
-In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `admin.ts` is for TableBloom's own team. `http.ts` checks membership and permission for all of them.
+In `apps/api/src`: `setup.ts` holds menu, tables, staff and settings; `service.ts` holds orders, kitchen, bills and guest QR; `office.ts` holds reports, stock, expenses and customers. `growth.ts` holds suppliers, loyalty, websites, outlets, profit, forecast and insights. `admin.ts` is for TableBloom's own team, and `plans.ts` for plan prices and subscriptions. `http.ts` checks membership and permission for all of them.
 
 ## Rules
 

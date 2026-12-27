@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { annualSaving, FEATURES, formatPaise, getPlan, type PlanCode, planFeatures, PLANS } from '@tablebloom/shared';
-import { FAQS, PRODUCTS, SOLUTIONS, SUPPORT_EMAIL } from '@/lib/site';
+import { annualSaving, FEATURES, formatPaise, getPlan, type PlanCode, planFeatures } from '@tablebloom/shared';
+import { getPlans } from '@/lib/prices';
+import { faqs, PRODUCTS, SOLUTIONS, SUPPORT_EMAIL } from '@/lib/site';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 
@@ -16,17 +17,18 @@ const FOR: Record<PlanCode, string> = {
 };
 const SHOWN = 7;
 
-export function PlanCards() {
+export async function PlanCards() {
+  const plans = await getPlans();
   return (
     <div className="grid gap-5 lg:grid-cols-3 lg:gap-6">
-      {PLANS.map((p) => {
+      {plans.map((p) => {
         const live = p.features.filter((f) => FEATURES[f].live), later = p.features.filter((f) => !FEATURES[f].live), all = planFeatures(p.code), main = p.code === 'growth';
         return (
           <section key={p.code} aria-labelledby={`plan-${p.code}`} className={`flex flex-col rounded-2xl border p-6 sm:p-8 ${main ? 'border-brand/40 bg-soft shadow-[0_30px_50px_-40px_rgb(203_58_12/.6)]' : 'border-line bg-white'}`}>
             <h3 id={`plan-${p.code}`} className="text-2xl font-extrabold">{p.name}</h3>
             <p className="mt-2 min-h-12 text-muted">{FOR[p.code]}</p>
             <p className="mt-6 flex items-baseline gap-2"><span className="font-display text-[3.25rem] leading-none font-extrabold tracking-[-0.045em]">{formatPaise(p.monthlyPaise)}</span><span className="text-muted">/ month</span></p>
-            <p className="mt-4 text-[17px]">or <b>{formatPaise(p.annualPaise)}</b> for a year <span className="ml-1 inline-block rounded-md bg-[#e6f4ee] px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-[#0f6644]">Save {formatPaise(annualSaving(p))}</span></p>
+            <p className="mt-4 text-[17px]">or <b>{formatPaise(p.annualPaise)}</b> for a year {annualSaving(p) > 0 && <span className="ml-1 inline-block rounded-md bg-[#e6f4ee] px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-[#0f6644]">Save {formatPaise(annualSaving(p))}</span>}</p>
             <p className="mt-2 text-[15px] text-muted">Per outlet. A year is paid at once.</p>
             <Link href={`/buy?plan=${p.code}`} className={`mt-7 ${main ? 'btn' : 'btn-line'}`}>Buy {p.name}</Link>
             <p className="mt-8 font-semibold">{p.includes ? `Everything in ${getPlan(p.includes).name}, and` : p.summary}</p>
@@ -48,18 +50,18 @@ export function PlanCards() {
 }
 
 /** Every feature against every plan. A real table, so it reads correctly on a phone and with a screen reader. */
-export function PlanTable() {
-  const own = PLANS.map((p) => new Set(planFeatures(p.code)));
+export async function PlanTable() {
+  const plans = await getPlans(), own = plans.map((p) => new Set(planFeatures(p.code)));
   return (
     <table className="w-full table-fixed border-collapse text-left text-[15px] sm:text-base">
       <caption className="sr-only">Features in each plan</caption>
       <colgroup><col className="w-[46%] sm:w-[52%]" /><col /><col /><col /></colgroup>
-      <thead><tr className="border-b border-ink/25"><th scope="col" className="py-4 font-semibold">Feature</th>{PLANS.map((p) => <th key={p.code} scope="col" className="py-4 text-center font-display text-[13px] font-bold sm:text-lg">{p.name}<span className="block font-sans font-normal text-muted sm:text-sm">{formatPaise(p.monthlyPaise)}</span></th>)}</tr></thead>
+      <thead><tr className="border-b border-ink/25"><th scope="col" className="py-4 font-semibold">Feature</th>{plans.map((p) => <th key={p.code} scope="col" className="py-4 text-center font-display text-[13px] font-bold sm:text-lg">{p.name}<span className="block font-sans font-normal text-muted sm:text-sm">{formatPaise(p.monthlyPaise)}</span></th>)}</tr></thead>
       <tbody>
         {planFeatures('premium').map((f) => (
           <tr key={f} className="border-b border-line">
             <th scope="row" className="py-3.5 pr-3 font-normal">{FEATURES[f].label}</th>
-            {PLANS.map((p, i) => <td key={p.code} className="text-center">{own[i]!.has(f) ? FEATURES[f].live ? <><Icon name="check" className="mx-auto size-5 text-ok" /><span className="sr-only">Included</span></> : <span className="text-[13px] text-muted">Later</span> : <><span aria-hidden="true" className="text-ink/30">–</span><span className="sr-only">Not included</span></>}</td>)}
+            {plans.map((p, i) => <td key={p.code} className="text-center">{own[i]!.has(f) ? FEATURES[f].live ? <><Icon name="check" className="mx-auto size-5 text-ok" /><span className="sr-only">Included</span></> : <span className="text-[13px] text-muted">Later</span> : <><span aria-hidden="true" className="text-ink/30">–</span><span className="sr-only">Not included</span></>}</td>)}
           </tr>
         ))}
       </tbody>
@@ -67,10 +69,11 @@ export function PlanTable() {
   );
 }
 
-export function Faq() {
+export async function Faq() {
+  const list = faqs(await getPlans());
   return (
     <div className="border-t border-line">
-      {FAQS.map(([q, a]) => (
+      {list.map(([q, a]) => (
         <details key={q} className="smooth group border-b border-line">
           <summary className="flex min-h-17 cursor-pointer list-none items-center justify-between gap-6 py-4 text-lg font-semibold transition-colors hover:text-brand-dark [&::-webkit-details-marker]:hidden">
             {q}<Icon name="down" className="size-5 transition-transform duration-200 group-open:rotate-180" />

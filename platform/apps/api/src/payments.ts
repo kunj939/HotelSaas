@@ -7,6 +7,7 @@ import type { Config } from './config';
 import { type Db, scoped, type Tx } from './db';
 import { parse, uuid } from './http';
 import { newTxnId, payuForm, payuReady, payuVerify } from './payu';
+import { readPrices } from './plans';
 import { ApiError, rateLimit } from './security';
 
 const PAGE = 50;
@@ -45,7 +46,7 @@ export async function usePayment(t: Tx, paymentId: string, orgId: string, adminI
 }
 
 export function paymentRoutes(app: FastifyInstance, cfg: Config, db: Db) {
-  app.get('/v1/payment-info', async (): Promise<PaymentInfo> => ({ payu: payuReady(cfg) ? { merchant: cfg.PAYU_MERCHANT_NAME } : null, upi: await readUpi(db) }));
+  app.get('/v1/payment-info', async (): Promise<PaymentInfo> => ({ payu: payuReady(cfg) ? { merchant: cfg.PAYU_MERCHANT_NAME } : null, upi: await readUpi(db), prices: await readPrices(db) }));
 
   app.post('/v1/plan-payments/payu', async (req) => {
     const b = parse(buyerSchema, req.body);
@@ -54,7 +55,7 @@ export function paymentRoutes(app: FastifyInstance, cfg: Config, db: Db) {
     await rateLimit(db, cfg, 'pay-ip', req.ip, 20, 60);
     await rateLimit(db, cfg, 'pay-mobile', b.mobile, 10, 24 * 60);
     // The amount comes from the price list, never from the browser.
-    const txnid = newTxnId(), amountPaise = planPrice(b.plan, b.months);
+    const txnid = newTxnId(), amountPaise = planPrice(await readPrices(db), b.plan, b.months);
     await db.query(`INSERT INTO plan_payments(restaurant_name,owner_name,mobile,email,city,plan_code,months,amount_paise,method,reference,test,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'payu',$9,$10,'started')`,
       [b.restaurantName, b.ownerName, b.mobile, b.email, b.city, b.plan, b.months, amountPaise, txnid, cfg.PAYU_MODE !== 'live']);
     return payuForm(cfg, {
@@ -85,7 +86,7 @@ export function paymentRoutes(app: FastifyInstance, cfg: Config, db: Db) {
     await rateLimit(db, cfg, 'pay-mobile', b.mobile, 10, 24 * 60);
     if (!(await readUpi(db))) throw new ApiError(503, 'Online payment is not open yet. Please book a demo.');
     await db.query(`INSERT INTO plan_payments(restaurant_name,owner_name,mobile,email,city,plan_code,months,amount_paise,method,reference,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'upi',$9,'pending')`,
-      [b.restaurantName, b.ownerName, b.mobile, b.email, b.city, b.plan, b.months, planPrice(b.plan, b.months), b.utr])
+      [b.restaurantName, b.ownerName, b.mobile, b.email, b.city, b.plan, b.months, planPrice(await readPrices(db), b.plan, b.months), b.utr])
       .catch((e: { code?: string }) => { throw e.code === '23505' ? new ApiError(409, 'We already have this reference number.', { utr: 'We already have this reference number. If you sent it, there is nothing more to do.' }) : e; });
     return reply.code(201).send({ ok: true });
   });

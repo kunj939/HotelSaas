@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { buyerSchema, formatPaise, getPlan, type PaymentInfo, type PlanCode, planPaymentSchema, planPrice, PLANS, upiLink, annualSaving } from '@tablebloom/shared';
+import { annualSaving, buyerSchema, formatPaise, type PaymentInfo, type Plan, type PlanCode, planPaymentSchema, upiLink, withPrices } from '@tablebloom/shared';
 import { request, RequestError } from '@/lib/client';
 
 type Errors = Record<string, string>;
@@ -22,7 +22,7 @@ const Done = ({ title, children }: { title: string; children: ReactNode }) => (
   <div role="status" className="rounded-2xl border-2 border-ok p-6 sm:p-9"><h2 className="text-2xl">{title}</h2><p className="mt-3 text-lg text-muted">{children}</p><Link href="/" className="btn-line mt-6">Back to home</Link></div>
 );
 
-export function BuyForm({ initial, result }: { initial: PlanCode; result?: PaymentResult }) {
+export function BuyForm({ plans: listed, initial, result }: { plans: readonly Plan[]; initial: PlanCode; result?: PaymentResult }) {
   const [plan, setPlan] = useState<PlanCode>(initial);
   const [months, setMonths] = useState<1 | 12>(1);
   const [info, setInfo] = useState<PaymentInfo | null>(null);
@@ -33,7 +33,9 @@ export function BuyForm({ initial, result }: { initial: PlanCode; result?: Payme
   const [errors, setErrors] = useState<Errors>({});
   const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
   const form = useRef<HTMLFormElement>(null);
-  const price = planPrice(plan, months), name = getPlan(plan).name;
+  // The page may be a few minutes old. The API’s prices are the ones it charges, so they win.
+  const plans = info?.prices ? withPrices(info.prices) : listed, chosen = plans.find((p) => p.code === plan)!, name = chosen.name;
+  const cost = (m: 1 | 12) => (m === 12 ? chosen.annualPaise : chosen.monthlyPaise), price = cost(months);
   // PayU is used when it is set up. Direct UPI is the fallback.
   const payu = info?.payu ?? null, upi = payu ? null : info?.upi ?? null;
   const link = upi ? upiLink(upi, price, `TableBloom ${name}`) : '';
@@ -96,8 +98,8 @@ export function BuyForm({ initial, result }: { initial: PlanCode; result?: Payme
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className={box}>
           <h2 className="text-2xl">{upi ? '1. Choose and pay' : '1. Choose your plan'}</h2>
-          <fieldset className="mt-5"><legend className="mb-2 font-semibold">Plan</legend><div className="grid gap-2">{PLANS.map((p) => <label key={p.code} className={choice}><input type="radio" name="plan-choice" checked={plan === p.code} onChange={() => setPlan(p.code)} className="size-5 accent-brand-dark" /><span className="mr-auto font-semibold">{p.name}</span><span className="text-muted">{formatPaise(p.monthlyPaise)} / month</span></label>)}</div></fieldset>
-          <fieldset className="mt-5"><legend className="mb-2 font-semibold">Pay for</legend><div className="grid gap-2 sm:grid-cols-2">{([[1, '1 month'], [12, '1 year']] as const).map(([m, label]) => <label key={m} className={choice}><input type="radio" name="months-choice" checked={months === m} onChange={() => setMonths(m)} className="size-5 accent-brand-dark" /><span><span className="block font-semibold">{label}</span><span className="block text-sm text-muted">{formatPaise(planPrice(plan, m))}{m === 12 && `, save ${formatPaise(annualSaving(getPlan(plan)))}`}</span></span></label>)}</div></fieldset>
+          <fieldset className="mt-5"><legend className="mb-2 font-semibold">Plan</legend><div className="grid gap-2">{plans.map((p) => <label key={p.code} className={choice}><input type="radio" name="plan-choice" checked={plan === p.code} onChange={() => setPlan(p.code)} className="size-5 accent-brand-dark" /><span className="mr-auto font-semibold">{p.name}</span><span className="text-muted">{formatPaise(p.monthlyPaise)} / month</span></label>)}</div></fieldset>
+          <fieldset className="mt-5"><legend className="mb-2 font-semibold">Pay for</legend><div className="grid gap-2 sm:grid-cols-2">{([[1, '1 month'], [12, '1 year']] as const).map(([m, label]) => <label key={m} className={choice}><input type="radio" name="months-choice" checked={months === m} onChange={() => setMonths(m)} className="size-5 accent-brand-dark" /><span><span className="block font-semibold">{label}</span><span className="block text-sm text-muted">{formatPaise(cost(m))}{m === 12 && annualSaving(chosen) > 0 && `, save ${formatPaise(annualSaving(chosen))}`}</span></span></label>)}</div></fieldset>
           <p className="mt-6 flex items-baseline justify-between border-t border-line pt-5"><span className="text-lg font-semibold">Pay now</span><output className="font-display text-4xl font-extrabold tracking-tight">{formatPaise(price)}</output></p>
           <p className="mt-1 text-sm text-muted">For one outlet. This is a single payment, not autopay.</p>
           <div aria-live="polite">

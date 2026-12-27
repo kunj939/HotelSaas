@@ -11,6 +11,7 @@ import { demoRoutes } from './demo';
 import { growthRoutes } from './growth';
 import { officeRoutes } from './office';
 import { paymentRoutes, PAYU_RETURN } from './payments';
+import { planRoutes } from './plans';
 import { serviceRoutes } from './service';
 import { newPassword, setupRoutes } from './setup';
 import { ApiError, checkPassword, endSession, hashPassword, rateLimit, requireActor, startSession } from './security';
@@ -79,6 +80,7 @@ export function buildApp(cfg: Config, db: Db) {
   });
 
   paymentRoutes(app, cfg, db);
+  planRoutes(app, db);
   demoRoutes(app, db);
 
   app.post('/v1/auth/login', async (req, reply) => {

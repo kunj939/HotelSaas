@@ -57,11 +57,12 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
   });
 }
 
+/** Prices are written only when a plan is new. The team changes them in /admin, and a restart must not undo that. */
 async function syncPlans(t: Tx) {
   for (const p of PLANS) {
     await t.query(
       `INSERT INTO plans(code,name,monthly_paise,annual_paise) VALUES($1,$2,$3,$4)
-       ON CONFLICT (code) DO UPDATE SET name=excluded.name, monthly_paise=excluded.monthly_paise, annual_paise=excluded.annual_paise`,
+       ON CONFLICT (code) DO UPDATE SET name=excluded.name`,
       [p.code, p.name, p.monthlyPaise, p.annualPaise]);
     const features = planFeatures(p.code);
     await t.query('DELETE FROM plan_features WHERE plan_code=$1 AND NOT feature = ANY($2)', [p.code, features]);

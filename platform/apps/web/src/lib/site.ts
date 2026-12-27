@@ -1,3 +1,4 @@
+import { formatPaise, type Plan } from '@tablebloom/shared';
 import type { IconName } from '@/components/Icon';
 import type { Visual } from '@/components/visuals';
 
@@ -54,8 +55,10 @@ export const SOLUTIONS: Solution[] = [
   { slug: 'restaurant-chains', name: 'Restaurant Chains', icon: 'outlets', short: 'Every outlet in one report', intro: 'Give each outlet its own menu, staff and stock.', flow: [['Separate', 'Every outlet keeps its own menu, bills and stock.'], ['Control access', 'Staff see only their outlets.'], ['Compare', 'See every outlet in one report.']] },
 ];
 
-export const FAQS: [string, string][] = [
-  ['What does TableBloom cost?', 'Plans start at ₹999 per month for each outlet. Growth is ₹1,499 and Premium is ₹2,499. For a year paid at once, they cost ₹9,999, ₹14,999 and ₹19,999.'],
+export const faqs = (plans: readonly Plan[]): [string, string][] => {
+  const [basic, growth, premium] = plans as [Plan, Plan, Plan];
+  return [
+  ['What does TableBloom cost?', `${basic.name} is ${formatPaise(basic.monthlyPaise)} per month for each outlet. ${growth.name} is ${formatPaise(growth.monthlyPaise)} and ${premium.name} is ${formatPaise(premium.monthlyPaise)}. For a year paid at once, they cost ${formatPaise(basic.annualPaise)}, ${formatPaise(growth.annualPaise)} and ${formatPaise(premium.annualPaise)}.`],
   ['What costs extra?', 'Printers and other hardware, WhatsApp or SMS charges, payment gateway fees and paid third-party services are separate. We confirm any extra cost before you buy.'],
   ['Which printers can I use?', 'Bills and kitchen tickets print from the browser on 58 mm or 80 mm thermal paper, using a printer already installed on your computer. The browser may ask you to confirm each print.'],
   ['Do I need the internet?', 'Mostly, yes. QR orders, table orders and kitchen screens need a connection. If it drops, a cashier who is already signed in can still make and print takeaway bills on that device, and they are sent when the connection returns.'],
@@ -65,4 +68,5 @@ export const FAQS: [string, string][] = [
   ['How do renewals work?', 'Pay again from the Pricing page before your plan ends. We add the new time after the days you have left. There is no autopay.'],
   ['How do I pay?', 'Choose a plan on the Pricing page, fill in your details and pay online. We start the plan once the payment is confirmed.'],
   ['How do I get started?', 'Book a demo, or buy a plan. We set up your account, then you add your menu, print your QR codes and place a test order before opening it to guests.'],
-];
+  ];
+};

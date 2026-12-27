@@ -10,12 +10,12 @@ import { placeOrder } from './service';
 
 // These addresses are only sign-in names. No mail is sent to them.
 export const DEMO_DOMAIN = 'demo.tablebloom.in';
-const SETTING = 'demo_organization';
+export const DEMO_SETTING = 'demo_organization';
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const newDemoPassword = () => 'demo-' + [...randomBytes(8)].map((b) => LETTERS[b % LETTERS.length]).join('');
 
 /** The demo's password is shared with visitors, so it must not send messages to real people at TableBloom's cost. */
-export const isDemo = async (t: Tx, org: string) => !!(await t.query('SELECT 1 FROM platform_settings WHERE key=$1 AND value=$2', [SETTING, org])).rowCount;
+export const isDemo = async (t: Tx, org: string) => !!(await t.query('SELECT 1 FROM platform_settings WHERE key=$1 AND value=$2', [DEMO_SETTING, org])).rowCount;
 
 type Dish = [name: string, quantity: number, status: 'new' | 'preparing' | 'ready' | 'served'];
 const LIVE: { table: string; source: 'staff' | 'qr'; pending?: boolean; minutes: number; note?: string; dishes: Dish[] }[] = [
@@ -70,7 +70,7 @@ async function retire(t: Tx, org: string) {
 /** Makes the demo when there is none yet, with a password chosen in DEMO_PASSWORD. Used when the service starts. */
 export async function ensureDemo(db: Db, password: string): Promise<boolean> {
   if (password.length < 10) throw new Error('DEMO_PASSWORD needs at least 10 characters');
-  if ((await db.query('SELECT 1 FROM platform_settings WHERE key=$1', [SETTING])).rowCount) return false;
+  if ((await db.query('SELECT 1 FROM platform_settings WHERE key=$1', [DEMO_SETTING])).rowCount) return false;
   await createDemo(db, null, password);
   return true;
 }
@@ -80,10 +80,10 @@ export async function createDemo(db: Db, adminId: string | null, password = newD
   const lock = await db.connect();
   try {
     if (!(await lock.query('SELECT pg_try_advisory_lock(727402) AS ok')).rows[0].ok) throw new ApiError(409, 'A demo restaurant is already being made. Try again in a minute.');
-    const old = (await db.query('SELECT value FROM platform_settings WHERE key=$1', [SETTING])).rows[0]?.value as string | undefined;
+    const old = (await db.query('SELECT value FROM platform_settings WHERE key=$1', [DEMO_SETTING])).rows[0]?.value as string | undefined;
     if (old) await scoped(db, { userId: adminId ?? '', orgId: old }, (t) => retire(t, old));
     const sample: Sample = { slug: 'bloom-bistro', password, email: (role) => `${role}@${DEMO_DOMAIN}`, plan: 'premium', today: true };
-    const { org, outletId } = await buildSample(db, sample, (id) => db.query('INSERT INTO platform_settings(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=now()', [SETTING, id]));
+    const { org, outletId } = await buildSample(db, sample, (id) => db.query('INSERT INTO platform_settings(key,value) VALUES($1,$2) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=now()', [DEMO_SETTING, id]));
     const token = await scoped(db, { userId: adminId ?? '', orgId: org }, async (t) => {
       const outlet = (await t.query('SELECT * FROM outlets WHERE id=$1', [outletId])).rows[0];
       await addLiveService({ t, org, outlet, userId: null });

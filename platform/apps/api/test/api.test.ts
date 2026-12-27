@@ -6,7 +6,7 @@ import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { annualSaving, MIN_ANNUAL_PAISE, MIN_MONTHLY_PAISE, PLANS, planFeatures } from '@tablebloom/shared';
+import { annualSaving, MIN_ANNUAL_PAISE, MIN_MONTHLY_PAISE, PLANS, planFeatures, type PlanPrices } from '@tablebloom/shared';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { createPool, type Db, migrate, scoped } from '../src/db';
@@ -167,9 +167,9 @@ describe('plan payments by UPI', () => {
   beforeEach(async () => { await root.query('TRUNCATE plan_payments, platform_settings'); expect((await admin('/v1/admin/payment-settings', { id: 'TableBloom@okaxis', name: '' })).statusCode).toBe(200); });
 
   it('takes no payment until the team has set a UPI ID', async () => {
-    expect((await get('/v1/payment-info')).json()).toEqual({ payu: null, upi: { id: 'tablebloom@okaxis', name: 'TableBloom' } });
+    expect((await get('/v1/payment-info')).json()).toMatchObject({ payu: null, upi: { id: 'tablebloom@okaxis', name: 'TableBloom' }, prices: { basic: { monthlyPaise: 99_900 } } });
     await admin('/v1/admin/payment-settings', { id: '', name: '' });
-    expect((await get('/v1/payment-info')).json()).toEqual({ payu: null, upi: null });
+    expect((await get('/v1/payment-info')).json()).toMatchObject({ payu: null, upi: null });
     expect((await post('/v1/plan-payments', buy)).statusCode).toBe(503);
     expect((await admin('/v1/admin/payment-settings', { id: 'not a upi id', name: '' })).statusCode).toBe(400);
   });
@@ -211,6 +211,51 @@ describe('plan payments by UPI', () => {
     expect(codes).toEqual([200, 409]);
     const { rows } = await root.query(`SELECT status,current_period_end=(current_date+10+interval '1 month')::date AS right_day FROM subscriptions WHERE outlet_id=$1`, [outletA1]);
     expect(rows).toEqual([{ status: 'active', right_day: true }]);
+  });
+});
+
+describe('prices and subscriptions set by the team', () => {
+  const first = Object.fromEntries(PLANS.map((p) => [p.code, { monthlyPaise: p.monthlyPaise, annualPaise: p.annualPaise }])) as PlanPrices;
+  const listed = async () => (await get('/v1/plans')).json().prices;
+  let cookie: string, save: (body: object) => ReturnType<typeof post>;
+  beforeAll(async () => { cookie = await signIn('admin@tb.test'); save = (body) => post('/v1/admin/plan-prices', body, { cookie }); });
+  afterEach(async () => { expect((await save(first)).statusCode).toBe(200); });
+
+  it('shows and charges a new price, and keeps it after a restart', async () => {
+    expect(await listed()).toEqual(first);
+    const next = { ...first, growth: { monthlyPaise: 179_900, annualPaise: 1_799_900 } };
+    expect((await save(next)).json()).toEqual({ prices: next });
+    await migrate(db, MIGRATIONS);
+    expect(await listed()).toEqual(next);
+    await root.query('TRUNCATE plan_payments, platform_settings');
+    await post('/v1/admin/payment-settings', { id: 'tablebloom@okaxis', name: '' }, { cookie });
+    expect((await post('/v1/plan-payments', { plan: 'growth', months: 12, restaurantName: 'New Price', ownerName: 'Asha', mobile: '9876543210', email: 'new@price.test', city: 'Jaipur', utr: '512345678901' })).statusCode).toBe(201);
+    expect((await root.query('SELECT amount_paise FROM plan_payments')).rows).toEqual([{ amount_paise: 1_799_900 }]);
+    expect((await root.query("SELECT detail FROM audit_logs WHERE action='plan-prices.save' ORDER BY id DESC LIMIT 1")).rows[0].detail).toMatchObject({ from: { growth: [149_900, 1_499_900] }, to: { growth: { monthlyPaise: 179_900 } } });
+  });
+  it('refuses a price that is too low, uneven or worse than paying monthly, and saves nothing', async () => {
+    for (const [bad, field] of [[{ monthlyPaise: 99_800, annualPaise: 999_900 }, 'basic.monthlyPaise'], [{ monthlyPaise: 99_900, annualPaise: 999_800 }, 'basic.annualPaise'], [{ monthlyPaise: 99_950, annualPaise: 999_900 }, 'basic.monthlyPaise'], [{ monthlyPaise: 99_900, annualPaise: 1_200_000 }, 'basic.annualPaise']] as const) {
+      const r = await save({ ...first, growth: { monthlyPaise: 200_000, annualPaise: 2_000_000 }, basic: bad });
+      expect(r.statusCode).toBe(400); expect(Object.keys(r.json().fields)).toEqual([field]);
+    }
+    expect(await listed()).toEqual(first);
+  });
+  it('lists every outlet and changes one, for the team only', async () => {
+    await root.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) VALUES($1,$2,'basic','trial',99900,current_date+3),($3,$4,'basic','trial',99900,current_date+5) ON CONFLICT (outlet_id) DO NOTHING`, [orgA, outletA1, orgB, outletB1]);
+    const url = `/v1/admin/subscriptions/${orgA}/${outletA1}`, to = { plan: 'premium', status: 'active', until: '2031-01-31', monthlyPaise: 200_000 };
+    const owner = await signIn('owner@a.test');
+    expect((await get('/v1/admin/subscriptions')).statusCode).toBe(401);
+    expect((await get('/v1/admin/subscriptions', owner)).statusCode).toBe(404);
+    expect((await post(url, to, { cookie: owner })).statusCode).toBe(404);
+    expect((await post('/v1/admin/plan-prices', first, { cookie: owner })).statusCode).toBe(404);
+    expect((await post(`/v1/admin/subscriptions/${orgA}/${outletB1}`, to, { cookie })).statusCode).toBe(404);
+    expect((await post(url, { ...to, until: '31/01/2031' }, { cookie })).statusCode).toBe(400);
+    expect((await post(url, to, { cookie })).statusCode).toBe(200);
+    const list = (await get('/v1/admin/subscriptions', cookie)).json().subscriptions as { outletId: string }[];
+    expect(list.find((s) => s.outletId === outletA1)).toMatchObject({ organizationId: orgA, demo: false, plan: 'premium', status: 'active', until: '2031-01-31', monthlyPaise: 200_000, owner: { email: 'owner@a.test' } });
+    expect(list.find((s) => s.outletId === outletB1)).toMatchObject({ organizationId: orgB, plan: 'basic', status: 'trial' });
+    expect(list.at(-1)!.outletId).toBe(outletA1);
+    expect((await root.query("SELECT detail FROM audit_logs WHERE action='subscription.change'")).rows[0].detail).toMatchObject({ outlet: outletA1, to: { plan: 'premium' } });
   });
 });
 

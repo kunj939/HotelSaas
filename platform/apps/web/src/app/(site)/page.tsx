@@ -1,16 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { formatPaise, MIN_MONTHLY_PAISE } from '@tablebloom/shared';
+import { formatPaise } from '@tablebloom/shared';
 import { HeroStage, PlayLink } from '@/components/Hero';
 import { OwnerView } from '@/components/OwnerView';
 import { Sandbox } from '@/components/Sandbox';
 import { Showcase } from '@/components/Showcase';
 import { DemoBand, Faq, Places, PlanCards } from '@/components/ui';
+import { getPlans } from '@/lib/prices';
 
-export const metadata: Metadata = { alternates: { canonical: '/' } };
+const from = async () => formatPaise(Math.min(...(await getPlans()).map((p) => p.monthlyPaise)));
+export async function generateMetadata(): Promise<Metadata> {
+  return { description: `Manage orders, billing, kitchen, inventory and customers with one simple restaurant management platform. From ${await from()} per month per outlet.`, alternates: { canonical: '/' } };
+}
 
-export default function Home() {
+export default async function Home() {
+  const start = await from();
   return (
     <>
       <section className="overflow-hidden bg-[linear-gradient(180deg,#fff,#fff_70%,#fffaf7)]">
@@ -22,7 +27,7 @@ export default function Home() {
               <Link href="/demo" className="btn max-sm:w-full">Book a free demo</Link>
               <PlayLink>See how it works</PlayLink>
             </div>
-            <p className="mt-6 text-[17px] font-medium">Starting at {formatPaise(MIN_MONTHLY_PAISE)}/month per outlet.</p>
+            <p className="mt-6 text-[17px] font-medium">Starting at {start}/month per outlet.</p>
           </div>
           <HeroStage />
         </div>

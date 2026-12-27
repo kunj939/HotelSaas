@@ -1,5 +1,5 @@
-// The only place prices and plan features are defined. The API seeds the database from this file
-// and the website renders its pricing page from it, so the two cannot disagree.
+// Plan features, and the prices a new database starts with. After that the team sets prices in /admin and
+// the plans table holds them; the API and the website both read them from there.
 export const PLAN_CODES = ['basic', 'growth', 'premium'] as const;
 export type PlanCode = (typeof PLAN_CODES)[number];
 
@@ -46,8 +46,11 @@ export interface Plan {
   features: FeatureKey[];
 }
 
+export interface PlanPrice { monthlyPaise: number; annualPaise: number }
+export type PlanPrices = Record<PlanCode, PlanPrice>;
+
 /** What paying for a year saves against twelve single months. */
-export const annualSaving = (p: Plan): number => p.monthlyPaise * 12 - p.annualPaise;
+export const annualSaving = (p: PlanPrice): number => p.monthlyPaise * 12 - p.annualPaise;
 
 export const PLANS: readonly Plan[] = [
   {
@@ -68,6 +71,9 @@ export const PLANS: readonly Plan[] = [
     features: ['multi_outlet_reporting', 'advanced_analytics', 'demand_forecasting', 'ai_insights', 'priority_support'],
   },
 ];
+
+/** The plans at today's prices. */
+export const withPrices = (prices: PlanPrices): Plan[] => PLANS.map((p) => ({ ...p, ...prices[p.code] }));
 
 export function getPlan(code: PlanCode): Plan {
   const found = PLANS.find((p) => p.code === code);

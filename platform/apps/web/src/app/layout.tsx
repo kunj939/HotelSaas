@@ -9,7 +9,7 @@ const manrope = Manrope({ subsets: ['latin'], variable: '--font-manrope', displa
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: 'TableBloom: restaurant management software', template: '%s | TableBloom' },
-  description: 'Manage orders, billing, kitchen, inventory and customers with one simple restaurant management platform. From ₹999 per month per outlet.',
+  description: 'Manage orders, billing, kitchen, inventory and customers with one simple restaurant management platform.',
   openGraph: { siteName: 'TableBloom', locale: 'en_IN', type: 'website' },
 };
 export const viewport: Viewport = { themeColor: '#ffffff' };

@@ -476,6 +476,28 @@ try {
       await p.reload(); await p.getByRole('button', { name: /^Table 3/ }).click(); await p.getByRole('button', { name: 'Send to kitchen, ₹60' }).waitFor();
     }
   }))));
+  await check('team changes a price and a subscription; the website and payment page follow', () => page(1280, (team) => page(360, async (buyer) => {
+    const fits = async (p, n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
+    await buyer.goto(`${WEB}/pricing`); await buyer.getByText('₹2,499', { exact: true }).first().waitFor();
+    assert.equal((await fetch(`${WEB}/admin/refresh`, { method: 'POST' })).status, 404, 'only the team may refresh');
+    await team.goto(`${WEB}/login`); await team.getByLabel('Email').fill('admin@bloom.test'); await team.getByLabel('Password').fill('bloom-demo-1234'); await team.getByRole('button', { name: 'Sign in' }).click(); await team.waitForURL('**/admin');
+    await team.getByRole('button', { name: 'Prices' }).click(); const premium = team.getByRole('group', { name: 'Premium' }), month = premium.getByLabel('One month'); await month.waitFor(); await shot(team, 'admin-prices');
+    const save = team.getByRole('button', { name: 'Save prices' }); assert.ok(await save.isDisabled(), 'nothing to save yet');
+    await month.fill('500'); await save.click(); await premium.getByText('The lowest price is ₹999').waitFor();
+    await month.fill('2799'); await premium.getByText('A year saves ₹13,589').waitFor(); team.once('dialog', (d) => { assert.match(d.message(), /Premium: ₹2,799 a month, ₹19,999 a year/); void d.accept(); });
+    await save.click(); await team.getByText('Done. The website shows these prices.').waitFor({ timeout: 20_000 });
+    await buyer.waitForTimeout(1500);
+    for (const [url, text] of [['/pricing', '₹2,799'], ['/help', 'Premium is ₹2,799'], ['/', '₹2,799']]) assert.ok((await (await fetch(WEB + url)).text()).includes(text), `${url} shows the new price`);
+    await buyer.goto(`${WEB}/buy?plan=premium`); await buyer.getByRole('button', { name: 'Pay ₹2,799' }).waitFor();
+    await team.setViewportSize({ width: 360, height: 800 }); await fits(team, 'prices at 360'); await shot(team, 'admin-prices-360', { fullPage: true });
+    await team.getByRole('button', { name: 'Subscriptions' }).click(); await team.getByRole('row').filter({ hasText: 'E2E Cafe' }).waitFor(); await fits(team, 'subscriptions at 360'); await shot(team, 'admin-subscriptions-360');
+    await team.setViewportSize({ width: 1280, height: 900 }); await shot(team, 'admin-subscriptions');
+    const row = team.getByRole('row').filter({ hasText: 'E2E Cafe' }); await row.getByText('Trial', { exact: true }).waitFor(); await row.getByRole('button', { name: 'Change' }).click();
+    const d = team.getByRole('dialog'), was = await d.getByLabel('Ends on').inputValue(); await team.waitForLoadState('networkidle'); await d.getByLabel('Plan').selectOption('premium'); assert.equal(await d.getByLabel('Agreed price per month, in rupees').inputValue(), '2799');
+    await d.getByRole('button', { name: 'Add 1 year' }).click(); assert.equal((await d.getByLabel('Ends on').inputValue()).slice(0, 4), String(Number(was.slice(0, 4)) + 1)); await shot(team, 'admin-subscription-edit');
+    await d.getByRole('button', { name: 'Save subscription' }).click(); await d.waitFor({ state: 'detached' }); await row.getByText('Paying', { exact: true }).waitFor(); await row.getByText('₹2,799 / month').waitFor();
+    await team.getByRole('button', { name: /^On trial/ }).click(); await row.waitFor({ state: 'detached' });
+  })));
   await check('website still renders with the API down', () => page(1280, async (p) => {
     api.kill(); await new Promise((r) => setTimeout(r, 300));
     await p.goto(WEB); await p.getByRole('heading', { level: 1 }).waitFor();

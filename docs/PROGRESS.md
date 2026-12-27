@@ -1,6 +1,6 @@
 # Progress
 
-Read this first when resuming. Last updated 2026-12-26.
+Read this first when resuming. Last updated 2026-12-27.
 
 ## State
 
@@ -33,6 +33,8 @@ Read this first when resuming. Last updated 2026-12-26.
 | Send a bill to the guest's mobile: one click, or through the cashier's own WhatsApp | One click is off until a Meta bill template is set up on Render; no real message sent yet. The other way works now |
 | WhatsApp alert for demo requests | Built and tested against a stand-in for Meta. Off until set up on Render; no real message sent yet |
 | Team screen `/admin`: add restaurants, reset owner passwords, demo requests | Done |
+| `/admin`, Prices: monthly and yearly price of each plan, used by the website and for new payments | Done |
+| `/admin`, Subscriptions: plan, status, end date and agreed price of every outlet | Done. The plan is a record only: features are not locked by plan, and nothing stops when a plan ends |
 | Password change for everyone; managers can reset staff | Done |
 | `render.yaml`, `Dockerfile`, `docker-compose.yml` | Written, **not run** |
 
@@ -40,9 +42,9 @@ Read this first when resuming. Last updated 2026-12-26.
 
 | Check | Result |
 |---|---|
-| API tests on real PostgreSQL | 70 of 70 pass |
+| API tests on real PostgreSQL | 73 of 73 pass |
 | Website logic | 6 of 6 pass |
-| Browser checks in Chrome | 32 of 32 pass |
+| Browser checks in Chrome | 33 of 33 pass |
 | Type check and builds | Pass |
 
 | Lighthouse, home page on a phone, five local runs | 98 to 100 for performance; 100 for accessibility, best practices and SEO |

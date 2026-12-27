@@ -4,6 +4,7 @@ import { getPlan, type PlanCode, PLANS, type Upi } from '@tablebloom/shared';
 import { request, RequestError, rupees } from '@/lib/client';
 import { Logo } from '../Logo';
 import { AccountDialog, problem } from './Account';
+import { Prices, Subscriptions } from './AdminPlans';
 import { Empty, Field, form, Modal, Page, Table } from './kit';
 
 interface Restaurant { id: string; name: string; city: string | null; outlets: number; plan: string | null; outletList: { id: string; name: string; plan: string | null; status: string | null; until: string | null }[]; createdAt: string; owners: { name: string; email: string }[] }
@@ -30,7 +31,7 @@ const loadLeads = async (page: number) => { const r = await request<{ leads: Lea
 
 export function Admin() {
   const [name, setName] = useState('');
-  const [tab, setTab] = useState<'restaurants' | 'leads' | 'payments'>('restaurants');
+  const [tab, setTab] = useState<'restaurants' | 'subscriptions' | 'prices' | 'leads' | 'payments'>('restaurants');
   const [account, setAccount] = useState(false);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState<Start | null>(null);
@@ -48,11 +49,11 @@ export function Admin() {
     <div className="min-h-dvh">
       <header className="flex min-h-16 flex-wrap items-center gap-x-4 border-b border-line px-4 md:px-7">
         <p className="mr-auto flex items-center gap-2.5"><Logo className="text-[22px]" /> <span className="font-semibold text-muted">Admin</span></p>
-        <nav aria-label="Admin" className="flex gap-1 max-sm:order-last max-sm:w-full max-sm:pb-2">{([['restaurants', 'Restaurants'], ['leads', 'Demo requests'], ['payments', 'Payments']] as const).map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setError(''); setTab(id); }} className={`min-h-11 rounded-md px-3 font-medium max-sm:px-2 ${tab === id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{label}</button>)}</nav>
+        <nav aria-label="Admin" className="flex gap-1 max-lg:order-last max-lg:w-full max-lg:overflow-x-auto max-lg:pb-2">{([['restaurants', 'Restaurants'], ['subscriptions', 'Subscriptions'], ['prices', 'Prices'], ['leads', 'Demo requests'], ['payments', 'Payments']] as const).map(([id, label]) => <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setError(''); setTab(id); }} className={`min-h-11 shrink-0 rounded-md px-3 font-medium ${tab === id ? 'bg-ink text-white' : 'hover:bg-soft'}`}>{label}</button>)}</nav>
         <button className="min-h-11 px-2 text-sm font-semibold" onClick={() => setAccount(true)}>Account</button>
       </header>
       {error && <p role="alert" className="bg-[#8f1d13] px-4 py-3 text-center font-semibold text-white">{error}</p>}
-      <main>{tab === 'restaurants' ? <Restaurants key={version} fail={fail} add={() => setAdding({ name: '', ownerName: '', city: '' })} onLogin={setLogin} /> : tab === 'leads' ? <Leads key={version} fail={fail} add={setAdding} /> : <Payments key={version} fail={fail} add={setAdding} />}</main>
+      <main>{tab === 'restaurants' ? <Restaurants key={version} fail={fail} add={() => setAdding({ name: '', ownerName: '', city: '' })} onLogin={setLogin} /> : tab === 'subscriptions' ? <Subscriptions key={version} fail={fail} /> : tab === 'prices' ? <Prices fail={fail} /> : tab === 'leads' ? <Leads key={version} fail={fail} add={setAdding} /> : <Payments key={version} fail={fail} add={setAdding} />}</main>
       {account && <AccountDialog name={name} onClose={() => setAccount(false)} signOut={signOut} />}
       {adding && <AddRestaurant start={adding} onClose={() => setAdding(null)} onAdded={async (l) => {
         setAdding(null); setLogin(l);
