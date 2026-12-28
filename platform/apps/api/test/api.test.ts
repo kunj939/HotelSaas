@@ -191,12 +191,18 @@ describe('plan payments by UPI', () => {
     expect((await owner(`/v1/admin/payments/${id}/reject`, {})).statusCode).toBe(404);
     expect((await get('/v1/admin/payments', adminCookie)).json()).toMatchObject({ payments: [{ id, status: 'pending' }] });
   });
-  it('starts a paid plan for a new restaurant, and only once', async () => {
+  it('gives a new restaurant 7 free days', async () => {
+    const added = await admin('/v1/admin/restaurants', { ...newcomer, slug: 'free-week', ownerEmail: 'owner@free.test' });
+    expect(added.statusCode).toBe(200);
+    const { rows } = await root.query('SELECT status,current_period_end-current_date AS days FROM subscriptions WHERE organization_id=$1', [added.json().organizationId]);
+    expect(rows).toEqual([{ status: 'trial', days: 7 }]);
+  });
+  it('starts a paid plan after the free days for a new restaurant, and only once', async () => {
     await post('/v1/plan-payments', buy);
     const id = await waiting();
     const added = await admin('/v1/admin/restaurants', { ...newcomer, paymentId: id });
     expect(added.statusCode).toBe(200);
-    const { rows } = await root.query(`SELECT plan_code,status,agreed_monthly_paise,current_period_end=(current_date+interval '12 months')::date AS year FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
+    const { rows } = await root.query(`SELECT plan_code,status,agreed_monthly_paise,current_period_end=(current_date+7+interval '12 months')::date AS year FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
     expect(rows).toEqual([{ plan_code: 'growth', status: 'active', agreed_monthly_paise: 124_992, year: true }]);
     // The second try fails as a whole: no restaurant is left behind.
     expect((await admin('/v1/admin/restaurants', { ...newcomer, slug: 'paid-again', ownerEmail: 'again@paid.test', paymentId: id })).statusCode).toBe(409);

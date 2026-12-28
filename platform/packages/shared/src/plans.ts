@@ -7,6 +7,9 @@ export type PlanCode = (typeof PLAN_CODES)[number];
 export const MIN_MONTHLY_PAISE = 99_900;
 export const MIN_ANNUAL_PAISE = 999_900;
 
+/** Free days for every new restaurant or outlet. A plan bought at the start is added after them. Older trials keep their end date. */
+export const TRIAL_DAYS = 7;
+
 /** `live: false` means the feature is planned. The website must label it that way. */
 export const FEATURES = {
   unlimited_orders: { label: 'Unlimited orders', live: true },

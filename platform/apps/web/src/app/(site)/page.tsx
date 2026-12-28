@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { formatPaise } from '@tablebloom/shared';
+import { formatPaise, TRIAL_DAYS } from '@tablebloom/shared';
 import { HeroStage, PlayLink } from '@/components/Hero';
 import { Tagline } from '@/components/Logo';
 import { OwnerView } from '@/components/OwnerView';
@@ -29,7 +29,7 @@ export default async function Home() {
               <Link href="/demo" className="btn max-sm:w-full">Book a free demo</Link>
               <PlayLink>See how it works</PlayLink>
             </div>
-            <p className="mt-6 text-[17px] font-medium">Starting at {start}/month per outlet.</p>
+            <p className="mt-6 text-[17px] font-medium">{TRIAL_DAYS} days free for every new restaurant. <span className="block">Then from {start}/month per outlet.</span></p>
           </div>
           <HeroStage />
         </div>

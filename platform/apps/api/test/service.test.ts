@@ -435,6 +435,7 @@ describe('growth features', () => {
     expect((await call('owner', '/new-outlet', { ...add, billPrefix: 'BB' })).status).toBe(409);
     expect((await call('cashier', '/new-outlet', add)).status).toBe(403);
     const { id } = await ok('owner', '/new-outlet', add), other = `/v1/organizations/${org}/outlets/${id}`;
+    expect((await root.query('SELECT status,current_period_end-current_date AS days FROM subscriptions WHERE outlet_id=$1', [id])).rows).toEqual([{ status: 'trial', days: 7 }]);
     expect((await ok('owner', other + '/menu', undefined, true)).items.length).toBe((await ok('owner', '/menu')).items.length);
     expect((await call('cashier', other + '/menu', undefined, true)).status).toBe(404);
     const o = (await ok('owner', '/overview')).outlets, r = await ok('owner', '/reports');

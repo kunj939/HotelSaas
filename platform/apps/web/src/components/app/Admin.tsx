@@ -1,6 +1,6 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { getPlan, type PlanCode, PLANS, type Upi } from '@tablebloom/shared';
+import { getPlan, type PlanCode, PLANS, TRIAL_DAYS, type Upi } from '@tablebloom/shared';
 import { request, RequestError, rupees } from '@/lib/client';
 import { Logo } from '../Logo';
 import { AccountDialog, problem } from './Account';
@@ -216,7 +216,7 @@ function AddRestaurant({ start, onClose, onAdded }: { start: Start; onClose: () 
         await request('/v1/admin/restaurants', { name: f.name, slug: f.slug, city: f.city, tables: Number(f.tables), plan: f.plan, ownerName: f.ownerName, ownerEmail: f.ownerEmail, password: f.password, paymentId: start.payment?.id });
         onAdded({ restaurant: f.name!, email: f.ownerEmail!.trim().toLowerCase(), password: f.password! });
       }}>
-        {start.payment && <p className="rounded-lg bg-soft p-4">Paid {rupees(start.payment.amountPaise)}, {proof(start.payment)}. Adding this restaurant approves the payment and starts {start.payment.months === 12 ? '1 year' : '1 month'} of {getPlan(start.payment.plan).name}.{start.payment.method === 'upi' && ' Continue only if the money is in your bank account.'}</p>}
+        {start.payment && <p className="rounded-lg bg-soft p-4">Paid {rupees(start.payment.amountPaise)}, {proof(start.payment)}. Adding this restaurant approves the payment and starts {start.payment.months === 12 ? '1 year' : '1 month'} of {getPlan(start.payment.plan).name}, after {TRIAL_DAYS} free days.{start.payment.method === 'upi' && ' Continue only if the money is in your bank account.'}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Restaurant name"><input name="name" required maxLength={120} defaultValue={start.name} onChange={(e) => { if (!touched) setSlug(slugOf(e.target.value)); }} className="field" /></Field>
           <Field label="City"><input name="city" required maxLength={80} defaultValue={start.city} className="field" /></Field>
@@ -225,7 +225,7 @@ function AddRestaurant({ start, onClose, onAdded }: { start: Start; onClose: () 
           <Field label="Owner name"><input name="ownerName" required maxLength={80} defaultValue={start.ownerName} className="field" /></Field>
           <Field label="Owner email"><input name="ownerEmail" type="email" required defaultValue={start.ownerEmail} className="field" /></Field>
           <Field label="Starting password"><input name="password" required minLength={10} maxLength={72} defaultValue={password} autoComplete="off" className="field" /></Field>
-          <Field label="Plan"><select name="plan" className="field" disabled={!!start.payment} defaultValue={start.payment?.plan}>{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>
+          <Field label="Plan"><select name="plan" className="field" disabled={!!start.payment} defaultValue={start.payment?.plan}>{PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select>{!start.payment && <span className="mt-1.5 block text-sm text-muted">Starts with a {TRIAL_DAYS}-day free trial.</span>}</Field>
         </div>
       </SaveForm>
     </Modal>

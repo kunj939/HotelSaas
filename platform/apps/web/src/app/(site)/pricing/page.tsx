@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatPaise } from '@tablebloom/shared';
+import { formatPaise, TRIAL_DAYS } from '@tablebloom/shared';
 import { DemoBand, Faq, PlanCards, PlanTable } from '@/components/ui';
 import { getPlans } from '@/lib/prices';
 
 export async function generateMetadata(): Promise<Metadata> {
   const from = formatPaise(Math.min(...(await getPlans()).map((p) => p.monthlyPaise)));
-  return { title: 'Pricing', description: `TableBloom plans start at ${from} per month per outlet. See what each plan includes and what costs extra.`, alternates: { canonical: '/pricing' } };
+  return { title: 'Pricing', description: `TableBloom plans start at ${from} per month per outlet, after a ${TRIAL_DAYS}-day free trial. See what each plan includes and what costs extra.`, alternates: { canonical: '/pricing' } };
 }
 
 const EXTRAS: [string, string][] = [
@@ -21,7 +21,7 @@ export default function Pricing() {
     <>
       <section className="wrap pt-12 pb-18 md:pt-18 md:pb-24">
         <h1 className="h1">One price per outlet.</h1>
-        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Pay by the month, or for a year at once.</p>
+        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Pay by the month, or for a year at once. <b className="font-semibold text-ink">Every new restaurant gets {TRIAL_DAYS} days free.</b></p>
         <h2 className="sr-only">Plans</h2>
         <PlanCards />
       </section>

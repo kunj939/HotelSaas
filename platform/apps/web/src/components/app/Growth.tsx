@@ -1,6 +1,6 @@
 'use client';
 import { type ReactNode, useRef, useState } from 'react';
-import { can, type FeatureKey, hasFeature, type Permission, planWith } from '@tablebloom/shared';
+import { can, type FeatureKey, hasFeature, type Permission, planWith, TRIAL_DAYS } from '@tablebloom/shared';
 import { newOperation, request, rupees, toPaise, useLoad } from '@/lib/client';
 import { Empty, Field, form, Gate, Modal, Page, Table, useAction, useApp } from './kit';
 import { amount, CustomersPage, paiseOrThrow, Problem, ReportsPage, SettingsPage, StockPage, today } from './Office';
@@ -111,7 +111,7 @@ function OutletsPage() {
         <Field label="Outlet name"><input name="name" required maxLength={120} className="field" /></Field><Field label="City"><input name="city" required maxLength={80} className="field" /></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Tables"><input name="tables" type="number" min={0} max={200} defaultValue={10} required className="field" /></Field><Field label="Bill prefix"><input name="billPrefix" required maxLength={3} className="field uppercase" /></Field></div>
         <label className="flex items-center gap-3 font-semibold"><input name="copyMenu" type="checkbox" defaultChecked className="size-5 accent-brand-dark" />Copy this outlet’s menu</label>
-        <p className="text-sm text-muted">Each outlet has its own subscription. A new one starts with a 14-day trial. Add its address and GSTIN under Settings.</p><button disabled={busy} className="btn w-full">Add outlet</button></form></Modal>}
+        <p className="text-sm text-muted">Each outlet has its own subscription. A new one starts with a {TRIAL_DAYS}-day free trial. Add its address and GSTIN under Settings.</p><button disabled={busy} className="btn w-full">Add outlet</button></form></Modal>}
     </Page>
   );
 }

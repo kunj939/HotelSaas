@@ -1,4 +1,4 @@
-import { formatPaise, type Plan } from '@tablebloom/shared';
+import { formatPaise, type Plan, TRIAL_DAYS } from '@tablebloom/shared';
 import type { IconName } from '@/components/Icon';
 import type { Visual } from '@/components/visuals';
 
@@ -59,6 +59,7 @@ export const faqs = (plans: readonly Plan[]): [string, string][] => {
   const [basic, growth, premium] = plans as [Plan, Plan, Plan];
   return [
   ['What does TableBloom cost?', `${basic.name} is ${formatPaise(basic.monthlyPaise)} per month for each outlet. ${growth.name} is ${formatPaise(growth.monthlyPaise)} and ${premium.name} is ${formatPaise(premium.monthlyPaise)}. For a year paid at once, they cost ${formatPaise(basic.annualPaise)}, ${formatPaise(growth.annualPaise)} and ${formatPaise(premium.annualPaise)}.`],
+  ['Is there a free trial?', `Yes. Every new restaurant gets ${TRIAL_DAYS} days free, with no payment to start. Book a demo and we set up your account; the ${TRIAL_DAYS} days begin that day. If you buy a plan, the time you pay for starts after the free days.`],
   ['What costs extra?', 'Printers and other hardware, WhatsApp or SMS charges, payment gateway fees and paid third-party services are separate. We confirm any extra cost before you buy.'],
   ['Which printers can I use?', 'Bills and kitchen tickets print from the browser on 58 mm or 80 mm thermal paper, using a printer already installed on your computer. The browser may ask you to confirm each print.'],
   ['Do I need the internet?', 'Mostly, yes. QR orders, table orders and kitchen screens need a connection. If it drops, a cashier who is already signed in can still make and print takeaway bills on that device, and they are sent when the connection returns.'],
