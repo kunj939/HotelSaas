@@ -4,7 +4,7 @@ import { annualSaving, FEATURES, formatPaise, getPlan, type PlanCode, planFeatur
 import { getPlans } from '@/lib/prices';
 import { faqs, PRODUCTS, SOLUTIONS, SUPPORT_EMAIL } from '@/lib/site';
 import { Icon } from './Icon';
-import { Logo } from './Logo';
+import { Logo, Tagline } from './Logo';
 
 export function Availability({ live }: { live: boolean }) {
   return <span className={`inline-block rounded-md px-2 py-0.5 text-sm font-semibold ${live ? 'bg-[#e6f4ee] text-[#0f6644]' : 'bg-[#f1f1f3] text-[#4b4f56]'}`}>{live ? 'Available now' : 'Coming later'}</span>;
@@ -135,6 +135,7 @@ export function Footer() {
       <div className="wrap grid grid-cols-2 gap-x-6 gap-y-10 py-16 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
         <div className="max-lg:col-span-2">
           <Logo className="text-[32px]" />
+          <Tagline className="mt-4 text-lg" />
           <p className="mt-5 max-w-[32ch] text-lg leading-relaxed text-muted">Restaurant management software for India. Billing, orders, kitchen and stock in one place.</p>
           <p className="mt-4"><a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
           <Link href="/demo" className="btn-line mt-7">Book a demo</Link>

@@ -7,6 +7,9 @@ export function LogoMark({ className = '' }: { className?: string }) {
   );
 }
 
+/** The company's line. Romanised Hindi, so screen readers are told the language. */
+export const Tagline = ({ className = '' }: { className?: string }) => <p lang="hi-Latn" className={`font-semibold text-ink ${className}`}>Digital India ka <span className="text-brand-dark">digital restaurant.</span></p>;
+
 export function Logo({ className = 'text-[27px]' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-[.32em] align-middle leading-none font-extrabold tracking-[-0.035em] whitespace-nowrap text-ink ${className}`}>

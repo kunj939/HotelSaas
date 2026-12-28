@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { formatPaise } from '@tablebloom/shared';
 import { HeroStage, PlayLink } from '@/components/Hero';
+import { Tagline } from '@/components/Logo';
 import { OwnerView } from '@/components/OwnerView';
 import { Sandbox } from '@/components/Sandbox';
 import { Showcase } from '@/components/Showcase';
@@ -21,6 +22,7 @@ export default async function Home() {
       <section className="overflow-hidden bg-[linear-gradient(180deg,#fff,#fff_70%,#fffaf7)]">
         <div className="wrap grid items-center gap-10 pt-8 pb-14 md:pt-12 xl:min-h-[calc(100svh-76px)] xl:grid-cols-[minmax(0,44fr)_minmax(0,56fr)] xl:gap-8 xl:py-8">
           <div className="xl:relative xl:z-10">
+            <Tagline className="mb-4 text-lg sm:text-xl" />
             <h1 className="hero-title">Your restaurant. <span className="block text-brand-hover">In perfect sync.</span></h1>
             <p className="mt-6 max-w-[34ch] text-lg leading-relaxed text-muted sm:text-xl sm:leading-relaxed">Manage billing, orders, kitchen and inventory from one simple platform.</p>
             <div className="mt-8 flex flex-wrap gap-3">
