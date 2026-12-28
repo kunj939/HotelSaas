@@ -466,6 +466,44 @@ describe('access', () => {
   });
 });
 
+describe('what staff did', () => {
+  const find = async (name: string) => (await ok('owner', '/staff')).staff.find((s: any) => s.name === name);
+  it('shows the owner the orders a waiter took today, and nothing on another day', async () => {
+    await ok('owner', '/staff', { name: 'Omkar', email: 'omkar@bloom.test', password: 'long-enough-1', role: 'waiter' });
+    expect((await find('Omkar')).lastSignIn).toBeNull();
+    const r = await app.inject({ method: 'POST', url: '/v1/auth/login', headers: { origin: ORIGIN }, payload: { email: 'omkar@bloom.test', password: 'long-enough-1' } });
+    cookies.omkar = `tb_session=${r.cookies[0]!.value}`;
+    const { id, lastSignIn } = await find('Omkar');
+    expect(lastSignIn).not.toBeNull();
+    const placed = await ok('omkar', '/orders', { ...order(0, [['Gulab Jamun', 2]]), tableId: undefined, channel: 'takeaway' });
+    const day = await ok('owner', `/staff/${id}/work`);
+    expect(day.totals).toMatchObject({ orders: 1, dishes: 2, orderValue: menu['Gulab Jamun'].pricePaise * 2, bills: 0, cancelledDishes: 0 });
+    expect(day.activity).toHaveLength(1);
+    expect(day.activity[0]).toMatchObject({ what: 'order.taken', detail: `KOT ${placed.kotNo}, Takeaway` });
+
+    const item = (await live()).orders.find((o: any) => o.id === placed.id).items[0].id;
+    await ok('omkar', `/items/${item}/cancel`, { reason: 'Guest left' });
+    const after = await ok('owner', `/staff/${id}/work`);
+    expect(after.totals).toMatchObject({ dishes: 0, orderValue: 0, cancelledDishes: 1 });
+    expect(after.activity.find((a: any) => a.what === 'item.cancel').detail).toContain('Guest left');
+
+    const old = await ok('owner', `/staff/${id}/work?date=2020-01-01`);
+    expect(old.totals.orders).toBe(0); expect(old.activity).toEqual([]);
+  });
+  it('counts what the kitchen and the cashier did', async () => {
+    const chef = await ok('owner', `/staff/${(await find('Ravi')).id}/work`), cashier = await ok('owner', `/staff/${(await find('Meera')).id}/work`);
+    expect(chef.totals.cooked).toBeGreaterThan(0);
+    expect(cashier.totals.bills).toBeGreaterThan(0); expect(cashier.totals.billed).toBeGreaterThan(0);
+  });
+  it('is closed to staff, other restaurants and bad dates', async () => {
+    const { id } = await find('Omkar');
+    expect((await call('omkar', `/staff/${id}/work`)).status).toBe(403);
+    expect((await call('rival', `/staff/${id}/work`)).status).toBe(404);
+    expect((await call('', `/staff/${id}/work`)).status).toBe(401);
+    expect((await call('owner', `/staff/${id}/work?date=soon`)).status).toBe(400);
+  });
+});
+
 describe('menu import and reports', () => {
   it('imports all rows or none', async () => {
     const bad = await call('owner', '/menu/import', { rows: [{ category: 'New', name: 'Good', price: '50' }, { category: 'New', name: 'Bad', price: 'free' }] });

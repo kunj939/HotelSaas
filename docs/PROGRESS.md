@@ -39,6 +39,7 @@ Read this first when resuming. Last updated 2026-12-27.
 | `/admin`, Subscriptions: plan, status, end date and agreed price of every outlet | Done |
 | Features are locked by plan, on the server and on screen | Done. A smaller plan hides features but deletes nothing. When a plan ends or is cancelled, the restaurant keeps working with the same features; the team calls to renew |
 | Password change for everyone; managers can reset staff | Done |
+| Staff: create a login and share it, see one person's orders, bills and cancellations for a day, and open their screens without their password. Actions there are saved in the owner's or manager's own name | Built on the branch `feature/service-pulse`, not deployed. Deploy the API before the website |
 | `render.yaml`, `Dockerfile`, `docker-compose.yml` | Written, **not run** |
 
 ## Last test run

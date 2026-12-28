@@ -5,15 +5,16 @@ import { type Menu, request, RequestError, type Settings, useLive } from '@/lib/
 import { Icon, type IconName } from '../Icon';
 import { LogoMark } from '../Logo';
 import { AccountDialog } from './Account';
-import { AppProvider, Gate, usePrinter } from './kit';
+import { AppProvider, Gate, usePrinter, type Viewing } from './kit';
 import { NavBar, type NavItem } from './NavBar';
 import { forgetCopies, prepareOffline, saved, unsentAnywhere, useOfflineBills } from '@/lib/offline';
 import { CustomersTabs, ReportsTabs, SettingsTabs, StockTabs } from './Growth';
 import { Launchpad } from './Launchpad';
-import { BillsPage, ExpensesPage, MenuPage, StaffPage, TablesPage } from './Office';
+import { BillsPage, ExpensesPage, MenuPage, TablesPage } from './Office';
 import { OfflinePage } from './Offline';
 import { Pulse } from './Pulse';
 import { Floor, Kitchen } from './Service';
+import { roleName, StaffPage } from './Staff';
 import { useBell } from './useBell';
 
 const Expenses = () => <Gate title="Expenses" feature="expense_management" why="Record rent, gas, repairs and other costs, and see them in your reports."><ExpensesPage /></Gate>;
@@ -58,7 +59,9 @@ async function signOut() {
 const Notice = ({ text, retry, label = 'Try again' }: { text: string; retry?: () => void; label?: string }) => <main className="grid min-h-dvh place-items-center p-6 text-center"><div><p className="text-lg">{text}</p>{retry && <button onClick={retry} className="btn mt-5">{label}</button>}</div></main>;
 
 function Workspace({ place, places, choose }: { place: Place; places: Place[]; choose: (i: number) => void }) {
-  const { base, role } = place;
+  const { base } = place;
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+  const role = viewing?.role ?? place.role;
   const { live, offline, ended, refresh, lastOk } = useLive(base);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -81,6 +84,8 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   const say = useCallback((text: string, bad = false) => setMessage({ text, bad }), []);
   const bills = useOfflineBills(base, offline, (n) => { say(`${n} offline ${n === 1 ? 'bill' : 'bills'} sent`); void refresh(true); });
   const go = (id: string) => { setView(id); history.replaceState(null, '', `#${id}`); };
+  const viewAs = (member: Viewing) => { setViewing(member); go(VIEWS.find((v) => can(member.role, v.needs))?.id ?? ''); scrollTo(0, 0); };
+  const stopViewing = () => { setViewing(null); go('staff'); };
 
   const bell = useBell(live, can(role, 'order'), say);
 
@@ -91,7 +96,7 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
   const nav: NavItem[] = views.map(({ id, name, icon }) => ({ id, name, icon, badge: id === 'tables' ? waiting : 0 }));
   if (can(role, 'bill') && (offline || bills.queue.length > 0 || view === 'offline')) nav.unshift({ id: 'offline', name: 'Offline bills', icon: 'captain', badge: bills.queue.length, alert: true });
   return (
-    <AppProvider value={{ base, role, userName: place.userName, live, offline, bills, refresh: () => refresh(true), lastOk, go, menu, reloadMenu, settings, reloadSettings, print, say }}>
+    <AppProvider value={{ base, role, userName: place.userName, viewing, viewAs, live, offline, bills, refresh: () => refresh(true), lastOk, go, menu, reloadMenu, settings, reloadSettings, print, say }}>
       <div id="screen" className="min-h-dvh [--bar:112px] xl:[--bar:64px]">
         <header className="sticky top-0 z-20 flex h-[var(--bar)] flex-wrap content-start items-center gap-x-4 border-b border-line bg-white px-4 max-xl:justify-between xl:gap-x-3 xl:px-6 xl:flex-nowrap xl:content-center">
           <LogoMark className="text-[22px]" />
@@ -101,6 +106,7 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
           <button onClick={() => setAccount(true)} aria-label="Account" title={`Account, ${place.userName}`} className="grid size-11 shrink-0 place-items-center rounded-full"><span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-ink text-sm font-bold text-white uppercase">{place.userName.trim().charAt(0) || 'A'}</span></button>
         </header>
         {offline && <p role="alert" className="sticky top-[var(--bar)] z-10 bg-[#8f1d13] px-4 py-2.5 text-center font-semibold text-white">No connection. New orders are not reaching the kitchen, and this screen may be out of date.{can(role, 'bill') && view !== 'offline' && <button onClick={() => go('offline')} className="ml-3 underline underline-offset-4">Make a bill offline</button>}</p>}
+        {viewing && <div role="status" className={`z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-[#fdf5e6] px-4 py-2 text-center ${offline ? '' : 'sticky top-[var(--bar)]'}`}><p><b className="font-semibold">You see what {viewing.name} sees ({roleName(viewing.role).toLowerCase()}).</b> Anything you do here is saved in your name.</p><button className="btn-sm-line" onClick={stopViewing}>Back to my screens</button></div>}
         <main>{Current ? <Current key={view} /> : <p className="p-8">Your role has no screens yet. Ask the owner.</p>}</main>
         {account && <AccountDialog name={place.userName} onClose={() => setAccount(false)} signOut={signOut} />}
         <div aria-live="polite">{message && <p popover="manual" ref={(el) => { if (el && !el.matches(':popover-open')) el.showPopover(); }} className={`fixed inset-auto bottom-6 left-1/2 m-0 w-max max-w-[92vw] -translate-x-1/2 rounded-lg px-5 py-3.5 font-semibold text-white shadow-lg ${message.bad ? 'bg-[#8f1d13]' : 'bg-ink'}`}>{message.text}</p>}</div>

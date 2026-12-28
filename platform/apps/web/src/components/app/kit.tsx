@@ -5,7 +5,9 @@ import { can, type FeatureKey, FEATURES, hasFeature, planWith } from '@tablebloo
 import type { Live, Menu, Settings } from '@/lib/client';
 import type { useOfflineBills } from '@/lib/offline';
 
-export interface AppState { base: string; role: string; userName: string; live: Live | null; offline: boolean; bills: ReturnType<typeof useOfflineBills>; refresh: () => Promise<void>; /** When the server last answered. */ lastOk: RefObject<number>; go: (view: string) => void; menu: Menu; reloadMenu: () => Promise<void>; settings: Settings; reloadSettings: () => Promise<void>; print: (node: ReactNode) => void; say: (message: string, bad?: boolean) => void }
+/** A staff member whose screens the owner or manager has opened. The session, and every action, stay their own. */
+export interface Viewing { name: string; role: string }
+export interface AppState { base: string; /** Decides which screens show: the viewed member's role while viewing. */ role: string; userName: string; viewing: Viewing | null; viewAs: (member: Viewing) => void; live: Live | null; offline: boolean; bills: ReturnType<typeof useOfflineBills>; refresh: () => Promise<void>; /** When the server last answered. */ lastOk: RefObject<number>; go: (view: string) => void; menu: Menu; reloadMenu: () => Promise<void>; settings: Settings; reloadSettings: () => Promise<void>; print: (node: ReactNode) => void; say: (message: string, bad?: boolean) => void }
 const Ctx = createContext<AppState | null>(null);
 export const AppProvider = Ctx.Provider;
 export const useApp = () => { const c = useContext(Ctx); if (!c) throw new Error('Outside the app'); return c; };

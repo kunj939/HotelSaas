@@ -7,6 +7,7 @@ import { type Db, scoped } from './db';
 import { audit, type Ctx, event, needsFeature, outletRoutes, parse, type Scope, text, uuid } from './http';
 import { usePayment } from './payments';
 import { ApiError, hashPassword } from './security';
+import { staffWork } from './staff';
 
 const paise = z.number().int().min(0).max(10_000_000);
 const option = z.object({ name: text('an option name', 60), pricePaise: paise });
@@ -148,7 +149,8 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
   });
 
   on('GET', '/staff', 'manage', null, async (c) => ({
-    staff: (await c.t.query(`SELECT m.id,u.full_name AS name,u.email,m.role,m.user_id=$2 AS "isYou" FROM memberships m JOIN users u ON u.id=m.user_id
+    staff: (await c.t.query(`SELECT m.id,u.full_name AS name,u.email,m.role,m.user_id=$2 AS "isYou",
+      (SELECT max(s.created_at) FROM sessions s WHERE s.user_id=u.id AND s.expires_at>now()) AS "lastSignIn" FROM memberships m JOIN users u ON u.id=m.user_id
       WHERE m.organization_id=$1 AND (m.all_outlets OR EXISTS (SELECT 1 FROM membership_outlets x WHERE x.membership_id=m.id AND x.outlet_id=$3)) ORDER BY u.full_name`, [c.org, c.userId, c.outlet.id])).rows,
   }));
   on('POST', '/staff', 'manage', z.object({ name: text('a name', 80), email, password: newPassword, role: z.enum(ROLES) }), async (c) => {
@@ -160,6 +162,7 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
     if (b.role !== 'owner') await c.t.query('INSERT INTO membership_outlets VALUES($1,$2,$3)', [c.org, m.id, c.outlet.id]);
     await audit(c, 'staff.add', { user: u.id, role: b.role }); return { ok: true };
   });
+  on('GET', '/staff/:id/work', 'manage', null, async (c) => staffWork(c, await staffMember(c)));
   on('POST', '/staff/:id/remove', 'manage', null, async (c) => {
     const m = await staffMember(c);
     await c.t.query('DELETE FROM memberships WHERE id=$1 AND organization_id=$2', [m.id, c.org]);
@@ -175,7 +178,7 @@ export function setupRoutes(app: FastifyInstance, db: Db) {
 }
 
 /** The staff member in the address, if the caller may manage them. */
-async function staffMember(c: Ctx): Promise<{ id: string; user_id: string }> {
+async function staffMember(c: Ctx): Promise<{ id: string; user_id: string; role: string }> {
   const m = (await c.t.query(`SELECT m.* FROM memberships m WHERE m.id=$1 AND m.organization_id=$2
     AND (m.all_outlets OR EXISTS (SELECT 1 FROM membership_outlets x WHERE x.membership_id=m.id AND x.outlet_id=$3))`, [c.params.id, c.org, c.outlet.id])).rows[0];
   if (!m) throw new ApiError(404, 'Not found');

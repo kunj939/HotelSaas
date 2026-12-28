@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { can, readCsv, ROLES, STATIONS } from '@tablebloom/shared';
+import { can, readCsv, STATIONS } from '@tablebloom/shared';
 import { clock, type Invoice, type MenuItem, type Option, request, RequestError, rupees, toPaise, useLoad } from '@/lib/client';
-import { Empty, Field, form, Modal, Page, Table, useAction, useApp, Gate, useFeature } from './kit';
+import { Empty, Field, form, Modal, Page, Table, useAction, useApp, Gate } from './kit';
 import { FoodMark } from '../FoodMark';
 import { Icon } from '../Icon';
 import { DishPhoto } from './Launchpad';
@@ -205,23 +205,6 @@ export function ExpensesPage() {
       <form className="mb-8 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.4fr_auto]" onSubmit={(e) => { const el = e.currentTarget, f = form(e); void act(async () => { await request(`${base}/expenses`, { category: f.category, amountPaise: paiseOrThrow(f.amount!, 'amount'), date: f.date, note: f.note }); el.reset(); await reload(); }); }}>
         <Field label="Category"><input name="category" list="expense-types" required maxLength={60} className="field" /></Field><datalist id="expense-types">{['Vegetables', 'Dairy', 'Gas', 'Salary', 'Rent', 'Repairs'].map((x) => <option key={x} value={x} />)}</datalist><Field label="Amount in rupees"><input name="amount" inputMode="decimal" required className="field" /></Field><Field label="Date"><input name="date" type="date" defaultValue={today()} required className="field" /></Field><Field label="Note"><input name="note" maxLength={200} className="field" /></Field><button disabled={busy} className="btn">Add expense</button></form>
       {data?.expenses.length === 0 ? <Empty>No expenses recorded.</Empty> : <Table head={['Date', 'Category', 'Note', 'Amount']}>{data?.expenses.map((x) => <tr key={x.id}><td>{x.date}</td><td className="font-semibold">{x.category}</td><td>{x.note}</td><td>{rupees(x.amount)}</td></tr>)}</Table>}
-    </Page>
-  );
-}
-
-const roleName = (r: string) => r.replace('_', ' ').replace(/^./, (c) => c.toUpperCase());
-export function StaffPage() {
-  const captains = useFeature('captain_ordering');
-  const { base, role, say } = useApp();
-  const { busy, act } = useAction();
-  const [reset, setReset] = useState<{ id: string; name: string } | null>(null);
-  const { data, error, reload } = useLoad<{ staff: { id: string; name: string; email: string; role: string; isYou: boolean }[] }>(`${base}/staff`);
-  return (
-    <Page title="Staff"><Problem text={error} />
-      <form autoComplete="off" className="mb-8 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_1fr_1fr_auto]" onSubmit={(e) => { const el = e.currentTarget, f = form(e); void act(async () => { await request(`${base}/staff`, f); el.reset(); await reload(); }); }}>
-        <Field label="Name"><input name="name" required maxLength={80} className="field" /></Field><Field label="Email for sign-in"><input name="email" type="email" required className="field" /></Field><Field label="Starting password"><input name="password" type="text" minLength={10} maxLength={72} required className="field" /></Field><Field label="Role"><select name="role" defaultValue="waiter" className="field">{ROLES.filter((r) => role === 'owner' || !['owner', 'manager'].includes(r)).map((r) => <option key={r} value={r} disabled={r === 'captain' && !captains}>{roleName(r)}{r === 'captain' && !captains && ' (Growth plan)'}</option>)}</select></Field><button disabled={busy} className="btn">Add</button></form>
-      <Table head={['Name', 'Email', 'Role', '']}>{data?.staff.map((s) => <tr key={s.id}><td className="font-semibold">{s.name}{s.isYou && ' (you)'}</td><td>{s.email}</td><td>{roleName(s.role)}</td><td>{!s.isYou && <div className="flex gap-2"><button className="btn-sm-line" onClick={() => setReset(s)}>New password</button><button disabled={busy} className="btn-sm-line" onClick={() => { if (confirm(`Remove ${s.name}? They will be signed out now.`)) void act(async () => { await request(`${base}/staff/${s.id}/remove`, {}); await reload(); }); }}>Remove</button></div>}</td></tr>)}</Table>
-      {reset && <Modal title={`New password for ${reset.name}`} onClose={() => setReset(null)}><form autoComplete="off" className="space-y-4" onSubmit={(e) => { const f = form(e); void act(async () => { await request(`${base}/staff/${reset.id}/password`, f); say(`Password set. ${reset.name} must sign in again.`); setReset(null); }); }}><Field label="New password, at least 10 characters"><input name="password" required minLength={10} maxLength={72} className="field" /></Field><button disabled={busy} className="btn w-full">Set password</button></form></Modal>}
     </Page>
   );
 }
