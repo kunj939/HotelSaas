@@ -6,6 +6,7 @@ import { hasFeature, normaliseMobile, TRIAL_DAYS } from '@tablebloom/shared';
 import { type Db, tx } from './db';
 import { forecast } from './forecast';
 import { audit, businessDate, type Ctx, event, operationId, outletRoutes, parse, type Scope, text, uuid } from './http';
+import { TODAY } from './plans';
 import { ApiError } from './security';
 import { addTable, readMenu } from './setup';
 
@@ -136,7 +137,7 @@ export function growthRoutes(app: FastifyInstance, db: Db) {
     if ((await c.t.query('SELECT 1 FROM outlets WHERE organization_id=$1 AND bill_prefix=$2', [c.org, b.billPrefix])).rowCount) throw new ApiError(409, 'Another outlet already uses that bill prefix.');
     const slug = `${`${b.name} ${b.city}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'outlet'}-${randomBytes(3).toString('hex')}`;
     const outlet = (await c.t.query('INSERT INTO outlets(organization_id,slug,name,city,tax_bp,receipt_mm,bill_prefix) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *', [c.org, slug, b.name, b.city, c.outlet.tax_bp, c.outlet.receipt_mm, b.billPrefix])).rows[0];
-    await c.t.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) SELECT $1,$2,p.code,'trial',p.monthly_paise,current_date+$4::int FROM plans p JOIN subscriptions s ON s.plan_code=p.code WHERE s.outlet_id=$3 LIMIT 1`, [c.org, outlet.id, c.outlet.id, TRIAL_DAYS]);
+    await c.t.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) SELECT $1,$2,p.code,'trial',p.monthly_paise,${TODAY}+$4::int FROM plans p JOIN subscriptions s ON s.plan_code=p.code WHERE s.outlet_id=$3 LIMIT 1`, [c.org, outlet.id, c.outlet.id, TRIAL_DAYS]);
     if (b.copyMenu) {
       await c.t.query('INSERT INTO menu_categories(organization_id,outlet_id,name,position) SELECT organization_id,$2,name,position FROM menu_categories WHERE outlet_id=$1', [c.outlet.id, outlet.id]);
       await c.t.query(`INSERT INTO menu_items(organization_id,outlet_id,category_id,name,description,food_type,price_paise,variants,addons,station)

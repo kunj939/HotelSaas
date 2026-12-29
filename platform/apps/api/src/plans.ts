@@ -14,7 +14,7 @@ export async function readPrices(db: Db | Tx): Promise<PlanPrices> {
   return Object.fromEntries(rows.map((r) => [r.code, { monthlyPaise: r.monthly_paise, annualPaise: r.annual_paise }])) as PlanPrices;
 }
 
-const TODAY = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
+export const TODAY = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
 const change = z.object({
   plan: z.enum(PLAN_CODES, 'Choose a plan'),
   status: z.enum(['trial', 'active', 'cancelled'], 'Choose a status'),

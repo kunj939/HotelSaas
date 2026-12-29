@@ -194,7 +194,7 @@ describe('plan payments by UPI', () => {
   it('gives a new restaurant 7 free days', async () => {
     const added = await admin('/v1/admin/restaurants', { ...newcomer, slug: 'free-week', ownerEmail: 'owner@free.test' });
     expect(added.statusCode).toBe(200);
-    const { rows } = await root.query('SELECT status,current_period_end-current_date AS days FROM subscriptions WHERE organization_id=$1', [added.json().organizationId]);
+    const { rows } = await root.query(`SELECT status,current_period_end-(now() AT TIME ZONE 'Asia/Kolkata')::date AS days FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
     expect(rows).toEqual([{ status: 'trial', days: 7 }]);
   });
   it('starts a paid plan after the free days for a new restaurant, and only once', async () => {
@@ -202,7 +202,7 @@ describe('plan payments by UPI', () => {
     const id = await waiting();
     const added = await admin('/v1/admin/restaurants', { ...newcomer, paymentId: id });
     expect(added.statusCode).toBe(200);
-    const { rows } = await root.query(`SELECT plan_code,status,agreed_monthly_paise,current_period_end=(current_date+7+interval '12 months')::date AS year FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
+    const { rows } = await root.query(`SELECT plan_code,status,agreed_monthly_paise,current_period_end=((now() AT TIME ZONE 'Asia/Kolkata')::date+7+interval '12 months')::date AS year FROM subscriptions WHERE organization_id=$1`, [added.json().organizationId]);
     expect(rows).toEqual([{ plan_code: 'growth', status: 'active', agreed_monthly_paise: 124_992, year: true }]);
     // The second try fails as a whole: no restaurant is left behind.
     expect((await admin('/v1/admin/restaurants', { ...newcomer, slug: 'paid-again', ownerEmail: 'again@paid.test', paymentId: id })).statusCode).toBe(409);

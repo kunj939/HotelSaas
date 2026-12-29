@@ -6,6 +6,7 @@ import { ROLES, TRIAL_DAYS } from '@tablebloom/shared';
 import { type Db, scoped } from './db';
 import { audit, type Ctx, event, needsFeature, outletRoutes, parse, type Scope, text, uuid } from './http';
 import { usePayment } from './payments';
+import { TODAY } from './plans';
 import { ApiError, hashPassword } from './security';
 import { staffWork } from './staff';
 
@@ -53,7 +54,7 @@ export async function createRestaurant(db: Db, actorId: string, input: z.input<t
     const outlet = (await t.query('INSERT INTO outlets(organization_id,slug,name,city) VALUES($1,$2,$3,$4) RETURNING *', [orgId, b.slug, b.name, b.city])).rows[0];
     const user = (await t.query('INSERT INTO users(email,full_name,password_hash) VALUES($1,$2,$3) RETURNING id', [b.ownerEmail, b.ownerName, hash])).rows[0];
     await t.query(`INSERT INTO memberships(organization_id,user_id,role,all_outlets) VALUES($1,$2,'owner',true)`, [orgId, user.id]);
-    await t.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) SELECT $1,$2,code,'trial',monthly_paise,current_date+$4::int FROM plans WHERE code=$3`, [orgId, outlet.id, b.plan, TRIAL_DAYS]);
+    await t.query(`INSERT INTO subscriptions(organization_id,outlet_id,plan_code,status,agreed_monthly_paise,current_period_end) SELECT $1,$2,code,'trial',monthly_paise,${TODAY}+$4::int FROM plans WHERE code=$3`, [orgId, outlet.id, b.plan, TRIAL_DAYS]);
     if (b.paymentId) {
       const p = await usePayment(t, b.paymentId, orgId, actorId);
       await t.query(`UPDATE subscriptions SET plan_code=$2,status='active',agreed_monthly_paise=$3,current_period_end=(current_period_end+make_interval(months=>$4::int))::date WHERE outlet_id=$1`, [outlet.id, p.plan, Math.round(p.amountPaise / p.months), p.months]);

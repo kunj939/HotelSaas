@@ -38,6 +38,8 @@ Read this first when resuming. Last updated 2026-12-27.
 | `/admin`, Prices: monthly and yearly price of each plan, used by the website and for new payments | Done |
 | `/admin`, Subscriptions: plan, status, end date and agreed price of every outlet | Done |
 | Every new restaurant or outlet gets 7 days free (`TRIAL_DAYS`); time bought at the start runs after them. Trials that began earlier keep their end date | Done. When a trial ends nothing stops; the team calls, as for any plan |
+| Owners see the days left in a trial, or in the last week of a paid plan, on Pulse and Settings, with a link to `/buy` | Done. Dates are counted in India time |
+| Sign-in and the payment page wait up to 90 seconds for a sleeping server and say so | Done. The real fix is a paid Render plan, which does not sleep |
 | Features are locked by plan, on the server and on screen | Done. A smaller plan hides features but deletes nothing. When a plan ends or is cancelled, the restaurant keeps working with the same features; the team calls to renew |
 | Password change for everyone; managers can reset staff | Done |
 | Staff: create a login and share it, see one person's orders, bills and cancellations for a day, and open their screens without their password. Actions there are saved in the owner's or manager's own name | Built on the branch `feature/service-pulse`, not deployed. Deploy the API before the website |

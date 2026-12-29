@@ -7,7 +7,7 @@ import type { Config } from './config';
 import { type Db, scoped, type Tx } from './db';
 import { parse, uuid } from './http';
 import { newTxnId, payuForm, payuReady, payuVerify } from './payu';
-import { readPrices } from './plans';
+import { readPrices, TODAY } from './plans';
 import { ApiError, rateLimit } from './security';
 
 const PAGE = 50;
@@ -133,7 +133,7 @@ export function paymentRoutes(app: FastifyInstance, cfg: Config, db: Db) {
     return scoped(db, { userId: user.id, orgId: b.organizationId }, async (t) => {
       const p = await usePayment(t, id, b.organizationId, user.id);
       // Paid time starts after the days that are left, so paying early never loses any.
-      const s = (await t.query(`UPDATE subscriptions SET plan_code=$3,status='active',agreed_monthly_paise=$4,current_period_end=(greatest(current_period_end,current_date)+make_interval(months=>$5::int))::date
+      const s = (await t.query(`UPDATE subscriptions SET plan_code=$3,status='active',agreed_monthly_paise=$4,current_period_end=(greatest(current_period_end,${TODAY})+make_interval(months=>$5::int))::date
         WHERE organization_id=$1 AND outlet_id=$2 RETURNING current_period_end::text AS until`, [b.organizationId, b.outletId, p.plan, Math.round(p.amountPaise / p.months), p.months])).rows[0];
       if (!s) throw new ApiError(404, 'Not found');
       await t.query(`INSERT INTO audit_logs(organization_id,user_id,action,detail) VALUES($1,$2,'plan-payment.approve',$3)`, [b.organizationId, user.id, JSON.stringify({ payment: id, outlet: b.outletId, until: s.until })]);

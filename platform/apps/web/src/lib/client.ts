@@ -30,6 +30,15 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok || data === null) throw new RequestError(data?.error ?? 'The server could not answer. Please try again.', res.status, data?.fields);
   return data as T;
 }
+/** Tries again while the server is starting, for up to 90 seconds. Only for calls that are safe to repeat. */
+export async function patient<T>(run: () => Promise<T>): Promise<T> {
+  for (const until = Date.now() + 90_000; ;) {
+    try { return await run(); } catch (e) {
+      if (!(e instanceof RequestError && [502, 503, 504].includes(e.status)) || Date.now() > until) throw e;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+}
 
 export const rupees = (paise: number) => (paise < 0 ? '-₹' : '₹') + (Math.abs(paise) / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 });
 /** Returns null for anything that is not a plain amount with at most two decimals. */

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { annualSaving, buyerSchema, formatPaise, type PaymentInfo, type Plan, type PlanCode, planPaymentSchema, upiLink, withPrices } from '@tablebloom/shared';
-import { request, RequestError } from '@/lib/client';
+import { patient, request, RequestError } from '@/lib/client';
 
 type Errors = Record<string, string>;
 export type PaymentResult = 'success' | 'pending' | 'failed';
@@ -42,7 +42,7 @@ export function BuyForm({ plans: listed, initial, result }: { plans: readonly Pl
 
   useEffect(() => {
     let live = true;
-    request<PaymentInfo>('/v1/payment-info').then((r) => { if (live) setInfo(r); }, () => { if (live) setProblem('We could not open the payment details.'); });
+    patient(() => request<PaymentInfo>('/v1/payment-info')).then((r) => { if (live) setInfo(r); }, () => { if (live) setProblem('We could not open the payment details.'); });
     return () => { live = false; };
   }, [attempt]);
   useEffect(() => {

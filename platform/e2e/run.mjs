@@ -406,7 +406,13 @@ try {
     await owner.getByRole('button', { name: 'Sign out' }).click(); await owner.waitForURL('**/login');
     await enter(owner, 'owner@e2e.test', 'starting-pass-1'); await owner.getByText('Incorrect email or password.').waitFor();
     await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByRole('heading', { name: 'Service Pulse' }).waitFor();
-  }, 800, /status of 401/)));
+    const plan = owner.getByRole('region', { name: 'Your plan' }); await plan.getByText(/^Your free trial ends on .+, 7 days left\.$/).waitFor(); await fits(owner, 'trial notice at 360'); await shot(owner, 'trial-360');
+    assert.equal(await plan.getByRole('link', { name: 'Choose a plan' }).getAttribute('href'), '/buy?plan=basic'); await owner.setViewportSize({ width: 1280, height: 800 }); await shot(owner, 'trial-1280');
+    // A sleeping server: the first two answers are the host's 502 page.
+    await owner.getByRole('button', { name: 'Account' }).click(); await owner.getByRole('button', { name: 'Sign out' }).click(); await owner.waitForURL('**/login');
+    let asleep = 2; await owner.route('**/v1/auth/login', (r) => (asleep-- > 0 ? r.fulfill({ status: 502, body: 'Bad gateway' }) : r.continue()));
+    await enter(owner, 'owner@e2e.test', 'my-own-password'); await owner.getByText('The server is starting.').waitFor(); await shot(owner, 'login-waking'); await owner.waitForURL('**/app', { timeout: 15_000 });
+  }, 800, /status of (401|502)/)));
   await check('online order link: turned on, ordered from a phone, accepted at the counter', () => page(1280, (staff) => page(360, async (guest) => {
     const fits = async (p, n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
     await signIn(staff, 'owner'); await view(staff, /^Tables/); await staff.getByRole('button', { name: 'Online order link' }).click(); const d = staff.getByRole('dialog');

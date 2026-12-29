@@ -8,6 +8,7 @@ import { AccountDialog } from './Account';
 import { AppProvider, Gate, usePrinter, type Viewing } from './kit';
 import { NavBar, type NavItem } from './NavBar';
 import { forgetCopies, prepareOffline, saved, unsentAnywhere, useOfflineBills } from '@/lib/offline';
+import { type OutletPlan, planNotice } from '@/lib/planNotice';
 import { CustomersTabs, ReportsTabs, SettingsTabs, StockTabs } from './Growth';
 import { Launchpad } from './Launchpad';
 import { BillsPage, ExpensesPage, MenuPage, TablesPage } from './Office';
@@ -25,7 +26,7 @@ const VIEWS: { id: string; name: string; icon: IconName; needs: Permission; View
   { id: 'customers', icon: 'guests', name: 'Customers', needs: 'bill', View: CustomersTabs }, { id: 'expenses', icon: 'wallet', name: 'Expenses', needs: 'reports', View: Expenses }, { id: 'staff', icon: 'staff', name: 'Staff', needs: 'manage', View: StaffPage },
   { id: 'qr', icon: 'qr', name: 'Tables and QR', needs: 'manage', View: TablesPage }, { id: 'launch', icon: 'start', name: 'Launchpad', needs: 'manage', View: Launchpad }, { id: 'settings', icon: 'settings', name: 'Settings', needs: 'manage', View: SettingsTabs },
 ];
-interface Place { base: string; outletName: string; role: string; userName: string }
+interface Place extends OutletPlan { base: string; outletName: string; role: string; userName: string }
 
 export function Dashboard() {
   const [places, setPlaces] = useState<Place[] | null>(null);
@@ -37,7 +38,7 @@ export function Dashboard() {
       setPlaces(await saved('places', async () => {
       const me = await request<{ user: { fullName: string; isPlatformAdmin: boolean }; organizations: { id: string }[] }>('/v1/me');
       if (!me.organizations.length && me.user.isPlatformAdmin) { location.replace('/admin'); return new Promise<never>(() => {}); }
-      const lists = await Promise.all(me.organizations.map(async (o) => { const r = await request<{ role: string; outlets: { id: string; name: string }[] }>(`/v1/organizations/${o.id}/outlets`); return r.outlets.map((x) => ({ base: `/v1/organizations/${o.id}/outlets/${x.id}`, outletName: x.name, role: r.role, userName: me.user.fullName })); }));
+      const lists = await Promise.all(me.organizations.map(async (o) => { const r = await request<{ role: string; outlets: (OutletPlan & { id: string; name: string })[] }>(`/v1/organizations/${o.id}/outlets`); return r.outlets.map((x) => ({ base: `/v1/organizations/${o.id}/outlets/${x.id}`, outletName: x.name, role: r.role, userName: me.user.fullName, plan: x.plan, subscriptionStatus: x.subscriptionStatus, currentPeriodEnd: x.currentPeriodEnd })); }));
       return lists.flat();
       }));
     } catch (e) { if (e instanceof RequestError && e.status === 401) location.replace('/login'); else setError((e as Error).message); }
@@ -91,6 +92,7 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
 
   if (error) return <Notice text={error} retry={start} />;
   if (!menu || !settings) return <Notice text="Loading menu and settings" />;
+  const plan = place.role === 'owner' && !viewing && (view === 'pulse' || view === 'settings') ? planNotice(place) : null;
   const Current = view === 'offline' ? OfflinePage : views.find((v) => v.id === view)?.View;
   const waiting = (live?.orders.filter((o) => o.status === 'pending').length ?? 0) + bell.calls;
   const nav: NavItem[] = views.map(({ id, name, icon }) => ({ id, name, icon, badge: id === 'tables' ? waiting : 0 }));
@@ -107,6 +109,7 @@ function Workspace({ place, places, choose }: { place: Place; places: Place[]; c
         </header>
         {offline && <p role="alert" className="sticky top-[var(--bar)] z-10 bg-[#8f1d13] px-4 py-2.5 text-center font-semibold text-white">No connection. New orders are not reaching the kitchen, and this screen may be out of date.{can(role, 'bill') && view !== 'offline' && <button onClick={() => go('offline')} className="ml-3 underline underline-offset-4">Make a bill offline</button>}</p>}
         {viewing && <div role="status" className={`z-10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line bg-[#fdf5e6] px-4 py-2 text-center ${offline ? '' : 'sticky top-[var(--bar)]'}`}><p><b className="font-semibold">You see what {viewing.name} sees ({roleName(viewing.role).toLowerCase()}).</b> Anything you do here is saved in your name.</p><button className="btn-sm-line" onClick={stopViewing}>Back to my screens</button></div>}
+        {plan && <section aria-label="Your plan" className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-b border-line px-4 py-2 text-center ${plan.urgent ? 'bg-[#fdf5e6]' : 'bg-white'}`}><p className="font-semibold">{plan.text}</p><a className="btn-sm-line" href={`/buy${place.plan ? `?plan=${place.plan}` : ''}`}>{plan.action}</a></section>}
         <main>{Current ? <Current key={view} /> : <p className="p-8">Your role has no screens yet. Ask the owner.</p>}</main>
         {account && <AccountDialog name={place.userName} onClose={() => setAccount(false)} signOut={signOut} />}
         <div aria-live="polite">{message && <p popover="manual" ref={(el) => { if (el && !el.matches(':popover-open')) el.showPopover(); }} className={`fixed inset-auto bottom-6 left-1/2 m-0 w-max max-w-[92vw] -translate-x-1/2 rounded-lg px-5 py-3.5 font-semibold text-white shadow-lg ${message.bad ? 'bg-[#8f1d13]' : 'bg-ink'}`}>{message.text}</p>}</div>
