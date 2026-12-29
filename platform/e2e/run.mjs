@@ -266,8 +266,9 @@ try {
     await hello(guest, 'Ravi', '12345'); await guest.getByRole('alert').filter({ hasText: 'Enter a 10-digit mobile number' }).waitFor(); await shot(guest, 'guest-hello'); await hello(guest, 'Ravi', '98222 22222');
     await guest.getByRole('button', { name: 'Add Paneer Lababdar' }).click();
     await guest.getByRole('radio', { name: /Full/ }).check(); await guest.getByRole('button', { name: 'Add', exact: true }).last().click();
-    await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'Add one Garlic Naan' }).click();
-    await shot(guest, 'guest-menu');
+    await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'One more Garlic Naan' }).click();
+    await shot(guest, 'guest-menu'); await guest.getByRole('navigation', { name: 'Menu sections' }).getByRole('button', { name: 'Desserts' }).click(); await guest.getByRole('button', { name: 'Add Gulab Jamun' }).click({ trial: true });
+    await guest.getByRole('button', { name: 'View order, 3 items' }).click(); await shot(guest, 'guest-cart');
     await guest.getByRole('button', { name: 'Place order, ₹400' }).click();
     await guest.getByText('Waiting for the restaurant to confirm').waitFor();
     await guest.goto(`${WEB}/t/${token}`); await guest.getByText('Waiting for the restaurant to confirm').waitFor(); await guest.getByText('Ordering as Ravi').waitFor(); // scanning again
@@ -418,7 +419,7 @@ try {
     await signIn(staff, 'owner'); await view(staff, /^Tables/); await staff.getByRole('button', { name: 'Online order link' }).click(); const d = staff.getByRole('dialog');
     await d.getByLabel('Take online orders').click(); await d.getByText('/order/bloom-bistro-demo').waitFor(); await d.getByLabel('Offer delivery too').click(); await d.getByText('at pickup or on delivery').waitFor(); await shot(staff, 'online-link');
     await d.getByRole('button', { name: 'Close' }).click();
-    await guest.goto(`${WEB}/order/bloom-bistro-demo`); await guest.getByText('Order for pickup or delivery').waitFor(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click();
+    await guest.goto(`${WEB}/order/bloom-bistro-demo`); await guest.getByText('Order for pickup or delivery').waitFor(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: /^View order/ }).click();
     await guest.getByText('Delivery', { exact: true }).click(); await guest.getByLabel('Your name').fill('Kavya'); await guest.getByLabel('Mobile number').fill('123'); await guest.getByLabel('Delivery address').fill('7 Sample Lane, Jaipur');
     await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByRole('alert').filter({ hasText: 'Enter a 10-digit mobile number' }).waitFor();
     await guest.getByLabel('Mobile number').fill('9000000009'); await fits(guest, 'online order at 360'); await shot(guest, 'online-order-360');
@@ -441,7 +442,7 @@ try {
     await staff.addInitScript(() => { window.notes = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...x) { window.notes++; return start.apply(this, x); }; });
     const notes = () => staff.evaluate(() => window.notes);
     await signIn(staff, 'cashier'); await view(staff, 'Bills'); await staff.getByRole('button', { name: 'Sound on' }).waitFor(); assert.equal(await notes(), 0, 'silent before a call');
-    await guest.goto(`${WEB}/t/${token}`); await guest.getByRole('button', { name: 'Just look at the menu' }).click(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByRole('heading', { name: 'Who is this order for?' }).waitFor(); await guest.getByRole('button', { name: 'Back to the menu' }).click(); await guest.getByRole('button', { name: 'Call waiter' }).click();
+    await guest.goto(`${WEB}/t/${token}`); await guest.getByRole('button', { name: 'Just look at the menu' }).click(); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: /^View order/ }).click(); await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByRole('heading', { name: 'Who is this order for?' }).waitFor(); await guest.getByRole('button', { name: 'Back to the menu' }).click(); await guest.getByRole('button', { name: 'Call waiter' }).click();
     await staff.getByText('Table 8 wants a waiter').waitFor(); assert.equal(await notes(), 4, 'rings once at first');
     await staff.waitForFunction(() => window.notes === 8, null, { timeout: 20000 });
     assert.equal(await staff.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'header at 390'); await shot(staff, 'bell-390');
@@ -458,7 +459,7 @@ try {
     await owner.waitForFunction(() => /₹/.test(document.querySelector('[aria-label=Today] dd')?.textContent)); const before = await collected();
     await tile.filter({ hasText: 'Available' }).focus(); await owner.keyboard.press('Enter'); await panel.getByRole('button', { name: 'Seat guests' }).click(); await panel.getByText('Guests are seated. No order yet.').waitFor();
     await owner.keyboard.press('Escape'); await panel.waitFor({ state: 'detached' }); assert.match(await owner.evaluate(() => document.activeElement.textContent), /^Table 11Occupied/, 'focus returns to the table');
-    await guest.goto(`${WEB}/t/${token}`); await hello(guest, 'Tara', '9000000011'); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
+    await guest.goto(`${WEB}/t/${token}`); await hello(guest, 'Tara', '9000000011'); await guest.getByRole('button', { name: 'Add Garlic Naan' }).click(); await guest.getByRole('button', { name: /^View order/ }).click(); await guest.getByRole('button', { name: 'Place order, ₹60' }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
     await tile.filter({ hasText: 'Order received' }).waitFor(); assert.equal(await actions.getByRole('listitem').filter({ hasText: 'Table 11: guest order not accepted' }).count(), 1, 'shown once');
     await actions.getByRole('button', { name: 'Accept Table 11: guest order not accepted' }).click(); await guest.getByText('Confirmed').waitFor(); await actions.getByRole('listitem').filter({ hasText: 'Table 11: guest order not accepted' }).waitFor({ state: 'detached' });
     await tile.click(); assert.equal(await panel.getByRole('region', { name: /^KOT/ }).count(), 1, 'one order');
@@ -507,7 +508,10 @@ try {
     for (const v of ['Pulse', 'Kitchen', 'Bills', 'Reports', 'Menu', 'Stock', 'Customers', 'Expenses', 'Staff', 'Tables and QR', 'Launchpad', 'Settings', /^Tables$/]) {
       await view(p, v); await settled();
       const fits = async (n) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, n);
-      await fits(String(v));
+      await fits(String(v)); if (w === 360 && typeof v === 'string') await shot(p, `phone-${v.toLowerCase().replaceAll(' ', '-')}`);
+      const me = await p.getByRole('button', { name: 'Account' }).boundingBox(), head = await p.getByRole('banner').boundingBox(); assert.ok(me.y >= 0 && me.y + me.height <= head.height && me.x + me.width <= w, `${v}: the account button is inside the header`);
+      if (w === 360 && v === 'Bills') { const total = await p.getByRole('cell', { name: /₹/ }).first().boundingBox(); assert.ok(total.x + total.width <= 360, 'the bill total is on the screen'); }
+      if (v === 'Menu') { const find = p.getByLabel('Find a dish'); await find.fill('naan'); await p.getByText('Garlic Naan').waitFor(); await p.getByText('Masala Chai').waitFor({ state: 'detached' }); await find.fill('zzz'); await p.getByText('No dish found.').waitFor(); await find.fill(''); }
       for (const t of (await p.getByRole('navigation', { name: 'Sections' }).getByRole('button').all()).slice(1)) { await t.click(); await settled(); await fits(`${v}: ${await t.innerText()}`); }
     }
     await p.getByRole('button', { name: /^Table 3/ }).click(); await p.getByRole('button', { name: /Garlic Naan/ }).first().click();
@@ -597,7 +601,7 @@ try {
     await step(/Launch/); await title('Before you go live'); const live = owner.getByRole('region', { name: 'Go live' }), go = live.getByRole('button', { name: 'Go live' }); assert.ok(await go.isDisabled());
     for (const l of [/The pages look right/, /Every price is correct/, /Each card is on the right table/, /The slip printed clearly/]) { const box = owner.getByRole('checkbox', { name: l }); await box.click(); await owner.waitForFunction((s) => [...document.querySelectorAll('label')].some((x) => x.textContent.includes(s) && x.querySelector('input')?.checked), l.source); }
     await owner.getByRole('button', { name: 'Start practice' }).click(); const trial = owner.getByRole('list', { name: 'Practice order' }); await trial.waitFor(); await fits('practice');
-    await guest.goto(await owner.getByRole('link', { name: 'Open here' }).getAttribute('href')); await guest.getByText('Practice order. Nothing is charged.').waitFor(); await hello(guest, 'Trial', '9000000044'); await guest.getByRole('button', { name: 'Add Rajma Chawal' }).click(); assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'guest menu'); await shot(guest, 'guest-practice', { fullPage: true }); await guest.getByRole('button', { name: /^Place order/ }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
+    await guest.goto(await owner.getByRole('link', { name: 'Open here' }).getAttribute('href')); await guest.getByText('Practice order. Nothing is charged.').waitFor(); await hello(guest, 'Trial', '9000000044'); await guest.getByRole('button', { name: 'Add Rajma Chawal' }).click(); assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, 'guest menu'); await shot(guest, 'guest-practice', { fullPage: true }); await guest.getByRole('button', { name: /^View order/ }).click(); await guest.getByRole('button', { name: /^Place order/ }).click(); await guest.getByText('Waiting for the restaurant to confirm').waitFor();
     await trial.getByRole('button', { name: 'Open Tables' }).click(); await owner.getByRole('region', { name: 'Guest orders' }).getByRole('button', { name: 'Accept' }).click(); await owner.getByRole('region', { name: 'Guest orders' }).waitFor({ state: 'detached' });
     await view(owner, 'Kitchen'); await owner.getByText('Table 1 (practice)').waitFor(); await shot(owner, 'practice-kitchen'); for (const b of ['Start cooking', 'Mark ready', 'Mark served']) await owner.getByRole('button', { name: b }).click();
     await view(owner, /^Tables$/); await owner.getByRole('button', { name: /^Table 1 .*practice/ }).click(); await owner.getByRole('button', { name: /^Bill ₹/ }).click(); await owner.getByRole('dialog').getByRole('button', { name: /^Record ₹/ }).click(); await owner.getByRole('heading', { name: 'Practice bill' }).waitFor(); await owner.getByText('Nothing was charged or saved').waitFor();

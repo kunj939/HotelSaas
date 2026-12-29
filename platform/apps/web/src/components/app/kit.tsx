@@ -1,5 +1,5 @@
 'use client';
-import { createContext, type FormEvent, type ReactNode, type RefObject, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type CSSProperties, type FormEvent, type ReactNode, type RefObject, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { can, type FeatureKey, FEATURES, hasFeature, planWith } from '@tablebloom/shared';
 import type { Live, Menu, Settings } from '@/lib/client';
@@ -61,8 +61,10 @@ export function Page({ title, action, children }: { title: string; action?: Reac
   return <div className="p-4 md:p-7"><div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl">{title}</h1>{action}</div>{children}</div>;
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-lg bg-soft p-8 text-center text-lg">{children}</p>;
+/** On a phone each row becomes a block with its headings inside, so no column is cut off. See .rows in globals.css. */
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
-  return <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left [&_td]:py-3 [&_td]:pr-4 [&_th]:py-2.5 [&_th]:pr-4 [&_tr]:border-b [&_tr]:border-line"><thead className="text-sm text-muted"><tr>{head.map((h) => <th key={h} className="font-semibold">{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
+  const labels = Object.fromEntries(head.map((h, i) => [`--h${i + 1}`, h ? JSON.stringify(h) : 'none'])) as CSSProperties;
+  return <div className="sm:overflow-x-auto"><table style={labels} className="rows w-full text-left sm:min-w-[560px] [&_td]:py-3 [&_td]:pr-4 [&_th]:py-2.5 [&_th]:pr-4 [&_tr]:border-b [&_tr]:border-line"><thead className="text-sm text-muted"><tr>{head.map((h) => <th key={h} className="font-semibold">{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 export const form = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 

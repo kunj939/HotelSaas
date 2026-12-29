@@ -41,6 +41,26 @@
   .link { @apply font-semibold text-brand-dark underline-offset-4 hover:underline; }
 }
 
+/* Tables on a phone: the first cell is the row's title, the others carry their heading. */
+@media (width < 40rem) {
+  .rows, .rows tbody { display: block; }
+  .rows thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rows tr { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 22px; padding-block: 14px; }
+  .rows tbody td { display: block; min-width: 0; max-width: 100%; padding: 0; overflow-wrap: anywhere; }
+  .rows td:first-child { flex-basis: 100%; }
+  .rows td:empty { display: none; }
+  /* A row with one button keeps it beside the title. */
+  .rows tr:has(> td:last-child > button:only-child) { position: relative; }
+  .rows tr:has(> td:last-child > button:only-child) > td:first-child { min-height: 44px; padding-right: 140px; }
+  .rows td:last-child:has(> button:only-child) { position: absolute; top: 14px; right: 0; }
+  .rows td:not(:first-child)::before { display: block; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--color-muted); }
+  .rows td:nth-child(2)::before { content: var(--h2, none); }
+  .rows td:nth-child(3)::before { content: var(--h3, none); }
+  .rows td:nth-child(4)::before { content: var(--h4, none); }
+  .rows td:nth-child(5)::before { content: var(--h5, none); }
+  .rows td:nth-child(6)::before { content: var(--h6, none); }
+}
+
 /* A restaurant's own colour: --color-brand-dark is set on this element, and hovering darkens it. */
 .branded :is(.btn, .btn-sm):hover { background-color: color-mix(in srgb, var(--color-brand-dark) 86%, black); }
 

@@ -22,6 +22,8 @@ export function MenuPage() {
   const [edit, setEdit] = useState<Partial<MenuItem> | null>(null);
   const [dialog, setDialog] = useState<'category' | 'import' | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [find, setFind] = useState('');
+  const q = find.trim().toLowerCase(), found = (c: string) => menu.items.filter((i) => i.categoryId === c && (!q || i.name.toLowerCase().includes(q)));
   const save = (e: React.FormEvent<HTMLFormElement>) => { const f = form(e); void act(async () => {
     const variants = asOptions(f.variants!);
     await request(`${base}/menu/items`, { id: edit?.id, name: f.name, description: f.description, categoryId: f.categoryId, foodType: f.foodType, station: f.station, available: edit?.available ?? true, variants, addons: asOptions(f.addons!), pricePaise: variants[0]?.pricePaise ?? paiseOrThrow(f.price!) });
@@ -30,12 +32,14 @@ export function MenuPage() {
   return (
     <Page title="Menu" action={<div className="flex flex-wrap gap-2"><button className="btn-sm-line" onClick={() => go('launch')}>Import photos or PDF</button><button className="btn-sm-line" onClick={() => { setRowErrors({}); setDialog('import'); }}>Import CSV</button><button className="btn-sm-line" onClick={() => setDialog('category')}>Add category</button><button className="btn-sm" disabled={!menu.categories.length} onClick={() => setEdit({})}>Add dish</button></div>}>
       {!menu.categories.length && <Empty>Add a category first, or import your menu from a CSV file.</Empty>}
-      {menu.categories.map((c) => (
+      {menu.items.length > 8 && <input type="search" aria-label="Find a dish" placeholder="Find a dish" value={find} onChange={(e) => setFind(e.target.value)} className="field mb-7 max-w-md" />}
+      {q && !menu.categories.some((c) => found(c.id).length) && <Empty>No dish found.</Empty>}
+      {menu.categories.filter((c) => !q || found(c.id).length).map((c) => (
         <section key={c.id} className="mb-8"><h2 className="border-b-2 border-ink pb-2 text-lg">{c.name}</h2>
-          <ul>{menu.items.filter((i) => i.categoryId === c.id).map((i) => (
+          <ul>{found(c.id).map((i) => (
             <li key={i.id} className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 border-b border-line py-2">
               <span className="font-medium"><FoodMark type={i.foodType} /> {i.name} <span className="text-sm text-muted">{i.station}</span></span>
-              <span className="flex items-center gap-2"><b>{i.variants.length ? i.variants.map((v) => rupees(v.pricePaise)).join(' / ') : rupees(i.pricePaise)}</b>
+              <span className="flex items-center gap-2 max-sm:w-full"><b className="max-sm:mr-auto">{i.variants.length ? i.variants.map((v) => rupees(v.pricePaise)).join(' / ') : rupees(i.pricePaise)}</b>
                 <button disabled={busy} className="btn-sm-line" onClick={() => act(async () => { await request(`${base}/menu/items/${i.id}/available`, { available: !i.available }); await reloadMenu(); })}>{i.available ? 'Mark sold out' : 'Make available'}</button>
                 <button className="btn-sm-line" onClick={() => setEdit(i)}>Edit</button></span>
             </li>))}</ul>

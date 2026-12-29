@@ -43,7 +43,7 @@ export function MenuList({ design: d, menu, action, wide }: { design: Design; me
     : <li key={i.id} className={`flex break-inside-avoid items-center gap-3.5 ${t === 'cafe' ? 'mb-3 rounded-2xl bg-white p-3.5 shadow-[0_1px_2px_rgb(60_40_20/0.06)]' : 'border-b border-line py-3'}`}><Photo i={i} className={t === 'cafe' ? 'size-18 rounded-xl' : 'size-16 rounded-md'} /><div className="min-w-0 flex-1"><p className="leading-snug font-semibold"><FoodMark type={i.foodType} /> {i.name}</p>{text(i)}<Price i={i} className={`mt-1 inline-block ${t === 'quick' ? 'text-lg font-bold' : ''}`} /></div>{action?.(i)}</li>);
   return (
     <div className={wide ? '' : 'px-5'}>{groups.map((g) => (
-      <section key={g.id} id={`c-${g.id}`} className={`scroll-mt-20 ${wide ? 'pt-10' : 'pt-7'}`}>
+      <section key={g.id} id={`c-${g.id}`} className={wide ? 'scroll-mt-20 pt-10' : 'scroll-mt-28 pt-7'}>
         <h2 className={t === 'dining' ? `mb-3 flex items-center gap-4 text-3xl font-semibold ${serif} before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line` : t === 'quick' ? 'mb-2 text-2xl font-extrabold' : 'mb-3.5 text-xl'}>{g.name}</h2>
         {photos ? <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @3xl:gap-5 @5xl:grid-cols-4">{g.list.map(card)}</ul> : <ul className={wide ? 'gap-x-14 @3xl:columns-2' : ''}>{g.list.map(row)}</ul>}
       </section>))}</div>

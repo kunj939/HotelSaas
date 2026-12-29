@@ -203,7 +203,7 @@ export function Pos({ seat, back }: { seat: Seat; back: () => void }) {
           </div>
         ))}
         {!shown.length && <Empty>No dish found.</Empty>}
-        {(adding > 0 || items.length > 0) && <button className="btn sticky bottom-3 w-full shadow-lg lg:hidden" onClick={() => bill.current?.scrollIntoView()}>View order{adding > 0 && `, ${adding} not sent`}</button>}
+        {(adding > 0 || items.length > 0) && <button className="btn sticky bottom-[calc(var(--dock)+12px)] w-full shadow-lg lg:hidden" onClick={() => bill.current?.scrollIntoView()}>View order{adding > 0 && `, ${adding} not sent`}</button>}
       </section>
       <aside ref={bill} aria-label="Current order" className="scroll-mt-[var(--bar)] flex flex-col border-line bg-white max-lg:border-t lg:overflow-y-auto lg:border-l">
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3"><div className="min-w-0"><h1 className="truncate text-xl">{check ? placeOf(check) : seat.title}</h1><p className="text-sm text-muted">{about}</p></div>{check?.channel === 'dine_in' && <button className="btn-sm-line shrink-0" onClick={() => setPanel('move')}>Move or merge</button>}</div>
@@ -235,7 +235,7 @@ export function Pos({ seat, back }: { seat: Seat; back: () => void }) {
           </section>}
           {!orders.length && !draft.lines.length && <div className="my-auto flex flex-col items-center gap-2 py-8 text-center text-muted"><span className="grid size-14 place-items-center rounded-full bg-surface"><Icon name="dining" className="size-7" /></span><p>Tap a dish to add it.</p></div>}
         </div>
-        {(items.length > 0 || draft.lines.length > 0) && <div className="sticky bottom-0 border-t border-line bg-white p-4">
+        {(items.length > 0 || draft.lines.length > 0) && <div className="sticky bottom-[var(--dock)] border-t border-line bg-white p-4">
           {draft.lines.length > 0
             ? <>{sent > 0 && <dl className="mb-3">{amount('Sent earlier, before GST', sent)}</dl>}<button disabled={busy} onClick={send} className="btn w-full">{busy ? 'Sending' : `Send to kitchen, ${rupees(draftTotal)}`}</button></>
             : <><dl className="mb-3 space-y-0.5">{amount('Subtotal', sent)}{tax.cgst + tax.sgst > 0 && amount(`GST ${settings.taxBp / 100}%`, tax.cgst + tax.sgst)}{tax.roundOff !== 0 && amount('Round off', tax.roundOff)}</dl><BillButton total={sent} disabled={orders.some((o) => o.status === 'pending')} onClick={() => setPanel('bill')} /></>}

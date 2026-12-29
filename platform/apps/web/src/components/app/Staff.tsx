@@ -32,7 +32,7 @@ export function StaffPage() {
           <td><b className="block font-semibold">{s.name}{s.isYou && ' (you)'}</b><span className="text-sm text-muted">{s.email}</span></td>
           <td>{roleName(s.role)}</td>
           <td>{s.lastSignIn ? new Date(s.lastSignIn).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : <span className="text-muted">Signed out</span>}</td>
-          <td>{!s.isYou && (role === 'owner' || !senior(s.role)) && <div className="flex flex-wrap justify-end gap-2">
+          <td>{!s.isYou && (role === 'owner' || !senior(s.role)) && <div className="flex flex-wrap gap-2 sm:justify-end">
             <button className="btn-sm-line" onClick={() => setWork(s)}>See work</button>
             {!viewing && <button className="btn-sm-line" onClick={() => viewAs({ name: s.name, role: s.role })}>Open screen</button>}
             <button className="btn-sm-line" onClick={() => setReset({ member: s, password: makePassword() })}>New password</button>

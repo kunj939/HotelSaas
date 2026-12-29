@@ -28,6 +28,7 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
   const [place, setPlace] = useState<Place | null>(null);
   const [error, setError] = useState('');
   const [cart, setCart] = useState<Line[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
   const [note, setNote] = useState('');
   const [veg, setVeg] = useState(false);
   const [find, setFind] = useState('');
@@ -77,7 +78,7 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
     const unit = (i.variants.find((v) => v.name === variant)?.pricePaise ?? i.pricePaise) + i.addons.filter((a) => addons.includes(a.name)).reduce((n, a) => n + a.pricePaise, 0);
     setCart((c) => { const at = c.findIndex((l) => l.itemId === i.id && l.variant === variant && l.addons.join() === addons.join()); return at < 0 ? [...c, { itemId: i.id, name: i.name, variant, addons, unit, quantity: 1 }] : c.map((l, n) => (n === at ? { ...l, quantity: Math.min(20, l.quantity + 1) } : l)); });
   };
-  const change = (n: number, by: number) => { setCart((c) => c.map((l, i) => (i === n ? { ...l, quantity: Math.min(20, l.quantity + by) } : l)).filter((l) => l.quantity > 0)); };
+  const change = (n: number, by: number) => { if (cart.length === 1 && cart[n]!.quantity + by < 1) setCartOpen(false); setCart((c) => c.map((l, i) => (i === n ? { ...l, quantity: Math.min(20, l.quantity + by) } : l)).filter((l) => l.quantity > 0)); };
   const run = async (fn: () => Promise<string>) => { if (busy) return; setBusy(true); setMessage(''); try { setMessage(await fn()); } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); } };
   const send = () => run(async () => {
     const track = (id: string) => {
@@ -88,17 +89,24 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
     // Kept until an order is confirmed, so tapping again after a lost reply finds the same order.
     operation.current ||= newOperation();
     const o = await request<{ id: string }>(`${base}/orders`, { operationId: operation.current, note, ...(online ? { channel, guest } : { guest: { name: guest.name, phone: guest.phone } }), lines: cart.map(({ itemId, quantity, variant, addons }) => ({ itemId, quantity, variant, addons })) }).catch((e) => { if (e instanceof RequestError && e.fields.orderId) track(e.fields.orderId); throw e; });
-    track(o.id); setCart([]); setNote('');
+    track(o.id); setCart([]); setCartOpen(false); setNote('');
     return 'Order sent. The restaurant will confirm it.';
   });
   const assist = (kind: string, reply: string) => run(async () => { await request(`${base}/assist`, { kind }); return reply; });
   const q = find.trim().toLowerCase();
   const shown = place.items.filter((i) => (!veg || i.foodType === 'veg') && (!q || i.name.toLowerCase().includes(q)));
-  const total = cart.reduce((n, l) => n + l.unit * l.quantity, 0);
+  const total = cart.reduce((n, l) => n + l.unit * l.quantity, 0), count = cart.reduce((n, l) => n + l.quantity, 0);
+  const sections = place.categories.filter((c) => shown.some((i) => i.categoryId === c.id));
   const design = place.design, line = place.table ? `Table ${place.table}` : `Order for pickup${place.online?.delivery ? ' or delivery' : ''}`;
   const who = !online && step === 'known' && <p className={design ? 'mt-2' : 'text-white/85'}>Ordering as {guest.name}. <button className={`min-h-11 font-semibold underline underline-offset-4 ${design ? '' : 'text-white'}`} onClick={() => setStep('ask')}>Change</button></p>;
   const help = !online && <div className={`grid grid-cols-3 gap-2 ${design ? 'mt-4' : 'mt-5'}`}>{([['waiter', 'Call waiter', 'A waiter has been called.'], ['water', 'Water', 'Water has been requested.'], ['bill', 'Get bill', 'The bill has been requested.']] as const).map(([k, l, r]) => <button key={k} disabled={busy} onClick={() => assist(k, r)} className={`min-h-12 rounded-lg bg-white font-semibold text-ink ${design ? 'border border-line hover:border-ink' : ''}`}>{l}</button>)}</div>;
-  const addButton = (i: Pick<MenuItem, 'id' | 'name'>) => { const item = place.items.find((x) => x.id === i.id)!; return place.ordering && <button aria-label={`Add ${i.name}`} className="btn-sm-line shrink-0" onClick={() => (item.variants.length || item.addons.length ? setPick(item) : add(item))}>Add</button>; };
+  const addButton = (i: Pick<MenuItem, 'id' | 'name'>) => {
+    if (!place.ordering) return false;
+    const item = place.items.find((x) => x.id === i.id)!, options = item.variants.length > 0 || item.addons.length > 0;
+    const inCart = cart.reduce((n, l) => n + (l.itemId === i.id ? l.quantity : 0), 0);
+    if (inCart && !options) return <Stepper less={`One less ${i.name}`} more={`One more ${i.name}`} quantity={inCart} change={(by) => (by > 0 ? add(item) : change(cart.findIndex((l) => l.itemId === i.id), by))} />;
+    return <button aria-label={`Add ${i.name}`} className="btn-sm-line shrink-0" onClick={() => (options ? setPick(item) : add(item))}>Add{inCart > 0 && <span className="ml-1.5 min-w-5 rounded-full bg-brand-dark px-1.5 text-xs leading-5 text-white">{inCart}</span>}</button>;
+  };
 
   return (
     <main className="branded @container mx-auto max-w-[640px] pb-10" style={design ? lookStyle(design) : undefined}>
@@ -108,28 +116,35 @@ export function Guest({ token, slug }: { token?: string; slug?: string }) {
       {orders.length > 0 && <section className="px-5 pt-5"><h2 className="text-xl">Your orders</h2>{[...orders].reverse().map((o) => (
         <div key={o.id} className="mt-3 rounded-lg border-2 border-ink p-4"><p className="flex justify-between gap-3 font-bold"><span>{progress(o, online)}</span><span className="shrink-0">No. {o.kotNo}</span></p><ul className="mt-2">{o.items.map((i, n) => <li key={n} className={`flex justify-between ${i.status === 'cancelled' ? 'text-muted line-through' : ''}`}><span>{i.quantity} × {i.name}{i.variant && ` (${i.variant})`}</span><span>{rupees(i.amount)}</span></li>)}</ul>
           {['Served', 'Handed over'].includes(progress(o, online)) && !o.rated && <Rate onSend={(rating, comment) => run(async () => { await request(`${base}/orders/${o.id}/feedback`, { rating, comment }); setOrders((x) => x.map((y) => (y.id === o.id ? { ...y, rated: true } : y))); return 'Thank you. Your feedback was sent to the restaurant.'; })} />}</div>))}</section>}
-      <div className="sticky top-0 z-10 flex gap-3 border-b border-line px-5 py-3" style={{ background: design ? 'inherit' : '#fff' }}><input aria-label="Search the menu" placeholder="Search the menu" value={find} onChange={(e) => setFind(e.target.value)} className="field" /><label className="flex shrink-0 items-center gap-2 font-semibold"><input type="checkbox" checked={veg} onChange={(e) => setVeg(e.target.checked)} className="size-5 accent-ok" />Veg only</label></div>
+      <div className="sticky top-0 z-10 border-b border-line pt-3 pb-2" style={{ background: design ? 'inherit' : '#fff' }}><div className="flex gap-3 px-5"><input aria-label="Search the menu" placeholder="Search the menu" value={find} onChange={(e) => setFind(e.target.value)} className="field" /><label className="flex shrink-0 items-center gap-2 font-semibold"><input type="checkbox" checked={veg} onChange={(e) => setVeg(e.target.checked)} className="size-5 accent-ok" />Veg only</label></div>
+        {sections.length > 1 && <nav aria-label="Menu sections" className="mt-1.5 flex gap-1 overflow-x-auto px-3 [scrollbar-width:none]">{sections.map((c) => <button key={c.id} onClick={() => document.getElementById(`c-${c.id}`)?.scrollIntoView()} className="min-h-11 shrink-0 rounded-lg px-2.5 text-[15px] font-semibold text-muted hover:text-ink">{c.name}</button>)}</nav>}</div>
       {!place.ordering && <p className="bg-soft px-5 py-3">Phone ordering is paused. Please order with the staff.</p>}
       {design ? <MenuList design={design} menu={{ categories: place.categories, items: shown }} action={addButton} /> : place.categories.map((c) => { const items = shown.filter((i) => i.categoryId === c.id); return items.length > 0 && (
-        <section key={c.id} className="px-5 pt-7"><h2 className="text-xl">{c.name}</h2><ul>{items.map((i) => (
+        <section key={c.id} id={`c-${c.id}`} className="scroll-mt-28 px-5 pt-7"><h2 className="text-xl">{c.name}</h2><ul>{items.map((i) => (
           <li key={i.id} className="flex items-center justify-between gap-4 border-b border-line py-4"><div><p className="font-semibold"><FoodMark type={i.foodType} /> {i.name}</p>{i.description && <p className="text-sm text-muted">{i.description}</p>}<p className="mt-0.5">{i.variants.length ? i.variants.map((v) => `${v.name} ${rupees(v.pricePaise)}`).join(', ') : rupees(i.pricePaise)}</p></div>
             {addButton(i)}</li>))}</ul></section>); })}
       {!shown.length && <p className="p-8 text-center text-muted">No dish found.</p>}
       <p className="flex items-center justify-center gap-2 pt-10 text-sm text-muted">Menu by <Logo className="text-lg" /></p>
-      {cart.length > 0 && <section aria-label="Your order" className="sticky bottom-0 z-10 mt-6 max-h-[70dvh] overflow-y-auto border-t-2 border-ink bg-white px-5 py-4">
-        {cart.map((l, n) => <div key={n} className="flex items-center justify-between gap-3 py-1"><span>{describe(l)}</span><span className="flex shrink-0 items-center rounded-md border border-ink/25"><button aria-label={`Remove one ${l.name}`} className="size-11 text-xl" onClick={() => change(n, -1)}>−</button><b className="w-6 text-center">{l.quantity}</b><button aria-label={`Add one ${l.name}`} className="size-11 text-xl" onClick={() => change(n, 1)}>+</button></span></div>)}
+      {cart.length > 0 && <section aria-label="Your order" className="sticky bottom-0 z-10 mt-6 max-h-[85dvh] overflow-y-auto border-t border-line bg-white px-5 py-3 shadow-[0_-6px_20px_rgb(0_0_0/0.08)]">
+        {!cartOpen ? <button aria-expanded={false} className="btn w-full justify-between!" onClick={() => setCartOpen(true)}><span>View order, {count} {count === 1 ? 'item' : 'items'}</span><span>{rupees(total)}</span></button> : <>
+        <div className="mb-1 flex items-center justify-between"><h2 className="text-xl">Your order</h2><button aria-expanded className="btn-sm-line" onClick={() => setCartOpen(false)}>Add more dishes</button></div>
+        {cart.map((l, n) => <div key={n} className="flex items-center justify-between gap-3 py-1"><span>{describe(l)}</span><span className="flex shrink-0 items-center gap-3"><Stepper less={`Remove one ${l.name}`} more={`Add one ${l.name}`} quantity={l.quantity} change={(by) => change(n, by)} /><span className="min-w-14 text-right tabular-nums">{rupees(l.unit * l.quantity)}</span></span></div>)}
         <input aria-label="Special instructions" placeholder="Special instructions" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="field my-3" />
         {online && <form id="online-guest" onChange={() => setMessage('')} className="mb-3 space-y-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           {place.online?.delivery && <fieldset><legend className="sr-only">Pickup or delivery</legend><div className="grid grid-cols-2 gap-2">{([['takeaway', 'Pickup'], ['delivery', 'Delivery']] as const).map(([v, l]) => <label key={v} className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-ink/25 font-semibold has-checked:border-brand-dark has-checked:bg-soft"><input type="radio" name="channel" checked={channel === v} onChange={() => setChannel(v)} className="size-4 accent-brand-dark" />{l}</label>)}</div></fieldset>}
           <div className="grid gap-3 sm:grid-cols-2"><input aria-label="Your name" placeholder="Your name" required maxLength={80} autoComplete="name" value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} className="field" /><input aria-label="Mobile number" placeholder="Mobile number" type="tel" required maxLength={20} autoComplete="tel" value={guest.phone} onChange={(e) => setGuest({ ...guest, phone: e.target.value })} className="field" /></div>
           {channel === 'delivery' && <input aria-label="Delivery address" placeholder="Delivery address" required minLength={8} maxLength={300} autoComplete="street-address" value={guest.address} onChange={(e) => setGuest({ ...guest, address: e.target.value })} className="field" />}
         </form>}
-        {online && message && <p role="alert" className="mb-3 rounded-lg bg-soft p-3 font-semibold">{message}</p>}
-        <button disabled={busy} {...(online ? { type: 'submit' as const, form: 'online-guest' } : { onClick: step === 'known' ? send : () => setStep('ask') })} className="btn w-full">{busy ? 'Sending' : `Place order, ${rupees(total)}`}</button><p className="mt-2 text-center text-sm text-muted">{place.restaurant.taxBp > 0 ? 'GST is added to the bill. ' : ''}{online ? (channel === 'delivery' ? 'Pay on delivery.' : 'Pay at pickup.') : 'Pay at the restaurant.'}</p></section>}
+        {message && <p role="alert" className="mb-3 rounded-lg bg-soft p-3 font-semibold">{message}</p>}
+        <button disabled={busy} {...(online ? { type: 'submit' as const, form: 'online-guest' } : { onClick: step === 'known' ? send : () => setStep('ask') })} className="btn w-full">{busy ? 'Sending' : `Place order, ${rupees(total)}`}</button><p className="mt-2 text-center text-sm text-muted">{place.restaurant.taxBp > 0 ? 'GST is added to the bill. ' : ''}{online ? (channel === 'delivery' ? 'Pay on delivery.' : 'Pay at pickup.') : 'Pay at the restaurant.'}</p></>}</section>}
       {pick && <Choose item={pick} onClose={() => setPick(null)} onAdd={(v, a) => { add(pick, v, a); setPick(null); }} />}
     </main>
   );
 }
+
+const Stepper = ({ less, more, quantity, change }: { less: string; more: string; quantity: number; change: (by: number) => void }) => (
+  <span className="flex shrink-0 items-center rounded-md border border-ink/25 bg-white text-ink"><button type="button" aria-label={less} className="size-11 text-xl" onClick={() => change(-1)}>−</button><b className="w-6 text-center tabular-nums">{quantity}</b><button type="button" aria-label={more} className="size-11 text-xl" onClick={() => change(1)}>+</button></span>
+);
 
 /** The first thing a guest sees after scanning a table code. */
 function Welcome({ place, guest, waiting, onDone, onLook }: { place: Place; guest: { name: string; phone: string }; waiting: boolean; onDone: (name: string, phone: string) => void; onLook: () => void }) {
