@@ -41,6 +41,75 @@
   .link { @apply font-semibold text-brand-dark underline-offset-4 hover:underline; }
 }
 
+/* The public website at night: the same names, darker colours. Product screens inside .day stay as they really look. */
+.night {
+  --color-ink: #f8ede3; --color-muted: #b9a798; --color-soft: #1a0f09; --color-surface: #120a06; --color-line: rgb(255 214 184 / .15); --color-warn: #f0b75e; --color-ok: #3fb584;
+  --card: #170e08; min-height: 100dvh; background: #0b0604; color: var(--color-ink); color-scheme: dark;
+}
+body:has(> .night) { background: #0b0604; }
+.day {
+  --color-ink: #171717; --color-muted: #616161; --color-soft: #fff7f2; --color-surface: #f8f9fa; --color-line: #e8e8e8; --color-warn: #8f5a06; --color-ok: #16865a;
+  color: var(--color-ink); color-scheme: light;
+}
+.night :is(.bg-white, .btn-line, .btn-sm-line, .field):not(.day, .day *) { background-color: var(--card); }
+.night :is(.btn-line, .btn-sm-line):not(.day *) { border-color: rgb(255 214 184 / .4); }
+.night :is(.btn-line, .btn-sm-line):not(.day *):hover { border-color: var(--color-ink); }
+.night .field:not(.day *) { border-color: rgb(255 214 184 / .42); }
+.night :is(.text-brand-dark, .link, .hover\:text-brand-dark:hover):not(.day *) { color: #ff8f5e; }
+.night .group:hover .group-hover\:text-brand-dark:not(.day *) { color: #ff8f5e; }
+.night .text-\[\#b42318\]:not(.day *) { color: #ff9d90; }
+.night .day { box-shadow: 0 0 90px -20px rgb(255 140 66 / .28); }
+.night .scene-view.day, .night .day .day { box-shadow: none; }
+
+/* The opening of the other pages. See PageScene. */
+.shot { position: relative; isolation: isolate; overflow: clip; margin-top: -77px; background: #0b0604; }
+.shot-photo { position: absolute; inset: 0; z-index: -2; filter: brightness(.62) saturate(.88); transform-origin: 50% 60%; }
+.shot-photo img { object-fit: cover; }
+.shot-photo .shot-soft { opacity: 0; filter: blur(16px); scale: 1.08; }
+.shot-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(11 6 4 / .7), transparent 26%), linear-gradient(90deg, rgb(11 6 4 / .82), rgb(11 6 4 / .3) 62%, rgb(11 6 4 / .15)), linear-gradient(180deg, transparent 45%, #0b0604 98%); }
+.shot-flow { padding-block: clamp(150px, 24svh, 250px) 64px; }
+.shot .h1, .shot-title h1 { background: linear-gradient(180deg, #fff3e2 10%, #f0cda6 60%, #dc9763); background-clip: text; color: transparent; padding-bottom: .14em; margin-bottom: -.14em; }
+.shot-lead { margin-top: 20px; color: rgb(255 244 234 / .86); }
+.shot-split { display: grid; gap: 48px; align-items: center; }
+@media (width >= 64rem) { .shot-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 72px; } .shot-flow:has(.shot-split) { padding-top: 140px; } }
+.shot-band { margin-top: 0; display: grid; align-items: center; min-height: min(78svh, 720px); padding-block: 96px; }
+.shot-band .shot-shade { background: linear-gradient(180deg, #0b0604, transparent 30%, transparent 70%, #0b0604), linear-gradient(90deg, rgb(11 6 4 / .9), rgb(11 6 4 / .35) 60%, transparent); }
+.shot-tall { --edge: 61%; height: 100svh; min-height: 660px; }
+.shot-tall .shot-photo:not(.shot-front) { filter: brightness(.52) saturate(.86); }
+.shot-tall .shot-shade { background: linear-gradient(180deg, rgb(11 6 4 / .72), transparent 24%, transparent var(--edge), rgb(11 6 4 / .55) calc(var(--edge) + 6%), #0b0604 96%), rgb(11 6 4 / .18); }
+.shot-title { position: absolute; inset-inline: 0; bottom: calc(100% - var(--edge) - .4%); z-index: 0; font-size: clamp(3.1rem, 9.2vw, 9.4rem); transform-origin: 40% 100%; }
+.shot-title h1 { font-weight: 800; line-height: .92; letter-spacing: -.05em; text-wrap: balance; }
+/* The same photo again from the edge down, so the title stands behind what is nearest. */
+.shot-front { z-index: 1; filter: brightness(.3) saturate(.88); mask-image: linear-gradient(180deg, transparent calc(var(--edge) - 1%), rgb(0 0 0 / .85) calc(var(--edge) + 2.5%), #000 calc(var(--edge) + 6%), transparent 97%); }
+.shot-copy { position: absolute; inset-inline: 0; bottom: max(32px, 5svh); z-index: 2; }
+.shot-copy .shot-lead { margin-top: 0; }
+
+.layers { perspective: 1900px; min-width: 0; }
+.layers-in { position: relative; transform-style: preserve-3d; --apart: 46px; transform: rotateX(8deg) rotateY(-15deg) rotateZ(1.5deg); }
+.layers-top { position: relative; }
+.layers-in > i { position: absolute; inset: 0; border-radius: 18px; border: 1px solid rgb(255 190 140 / .42); background: linear-gradient(140deg, rgb(255 150 80 / .16), rgb(255 150 80 / .04)); }
+.layers-in > i:nth-child(1) { transform: translateZ(calc(var(--apart) * -3)); background: linear-gradient(150deg, #3b3532, #14100e); box-shadow: 0 0 120px 10px rgb(255 130 50 / .2); }
+.layers-in > i:nth-child(2) { transform: translateZ(calc(var(--apart) * -2)); }
+.layers-in > i:nth-child(3) { transform: translateZ(calc(var(--apart) * -1)); }
+@media (width < 64rem) { .layers-in { --apart: 26px; transform: rotateX(8deg) rotateY(-9deg); } }
+
+@property --apart { syntax: '<length>'; inherits: true; initial-value: 46px; }
+@keyframes shot-in { to { transform: scale(1.22); } }
+@keyframes shot-near { to { transform: scale(1.6); } }
+@keyframes shot-soft { to { opacity: 1; } }
+@keyframes shot-past { to { transform: scale(1.35); opacity: .1; } }
+@keyframes layers-open { to { --apart: 120px; transform: rotateX(34deg) rotateY(-20deg) rotateZ(12deg); } }
+@keyframes into-focus { from { filter: blur(9px); opacity: .25; } }
+@supports (animation-timeline: scroll()) {
+  .shot:not(.shot-band) .shot-photo { animation: shot-in linear both; animation-timeline: scroll(); animation-range: 0 100svh; }
+  .shot.shot-tall .shot-photo.shot-front { animation-name: shot-near; }
+  .shot-photo .shot-soft { animation: shot-soft linear both; animation-timeline: scroll(); animation-range: 10svh 80svh; }
+  .shot-title { animation: shot-past linear both; animation-timeline: scroll(); animation-range: 0 90svh; }
+  .layers-in { animation: layers-open linear both; animation-timeline: scroll(); animation-range: 0 50svh; }
+  .shot-band .shot-photo { animation: shot-in linear both; animation-timeline: view(); }
+  .night :is(.band, .later, .border-y, .wrap) > .h2, .night .wrap > .h2, .night .shot-band .h1 { animation: into-focus linear both; animation-timeline: view(); animation-range: entry 0% cover 24%; }
+}
+
 /* The opening scene of the home page. --plate is the photo's width; every layer has the same shape, so they line up.
    --edge is where the table top sits on the screen: the headline stands behind it, at 72.8% of the photo's height. */
 .scene {

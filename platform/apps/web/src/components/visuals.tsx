@@ -9,7 +9,7 @@ export type Visual = 'billing' | 'qr' | 'kitchen' | 'floor' | 'inventory' | 'cus
 
 export function ProductVisual({ kind }: { kind: Visual }) {
   const V = { billing: Billing, qr: Qr, kitchen: Kitchen, floor: Hall, inventory: Inventory, customers: Customers, analytics: Analytics, website: Website, outlets: Outlets }[kind];
-  return <div className="enter h-full text-[15px]"><V /></div>;
+  return <div className="day enter h-full text-[15px]"><V /></div>;
 }
 
 const panel = 'h-full rounded-2xl border border-line bg-white shadow-[0_24px_50px_-34px_rgb(74_38_16/.45)]';

@@ -106,7 +106,7 @@ export function BuyForm({ plans: listed, initial, result }: { plans: readonly Pl
             {problem ? <div className="mt-6"><p className="font-medium text-[#b42318]">{problem}</p><button className="btn-sm-line mt-3" onClick={() => { setProblem(''); setAttempt((n) => n + 1); }}>Try again</button></div>
               : !info ? <p className="mt-6 text-muted">Opening payment details. This can take up to a minute.</p>
               : upi ? <div className="mt-6 rounded-xl bg-surface p-5 text-center">
-                  <div role="img" aria-label={`UPI QR code to pay ${formatPaise(price)}`} className="mx-auto w-52 overflow-hidden rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: qr }} />
+                  <div role="img" aria-label={`UPI QR code to pay ${formatPaise(price)}`} className="day mx-auto w-52 overflow-hidden rounded-lg bg-white p-2" dangerouslySetInnerHTML={{ __html: qr }} />
                   <p className="mt-3">Scan with any UPI app, or pay to</p>
                   <p className="font-semibold break-all">{upi.id}</p><p className="text-sm text-muted">{upi.name}</p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2"><a href={link} className="btn-sm md:hidden">Open UPI app</a><button type="button" className="btn-sm-line" onClick={() => { void navigator.clipboard?.writeText(upi.id).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy UPI ID'}</button></div>

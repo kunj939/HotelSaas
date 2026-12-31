@@ -18,7 +18,7 @@ const hour = (h: number) => `${h > 12 ? h - 12 : h} ${h >= 12 ? 'pm' : 'am'}`;
 export function OwnerView() {
   return (
     <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-8">
-      <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_30px_60px_-40px_rgb(74_38_16/.5)]">
+      <div className="day overflow-hidden rounded-2xl border border-line bg-white shadow-[0_30px_60px_-40px_rgb(74_38_16/.5)]">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-line px-5 py-4 sm:px-7"><p className="font-display text-lg font-bold">Bloom Bistro, today</p><p className="text-sm text-muted">Sample data</p></div>
         <dl className="grid grid-cols-2 gap-y-6 border-b border-line px-5 py-6 sm:grid-cols-4 sm:px-7">
           {[['Sales', rs(SALES)], ['Orders', String(ORDERS)], ['Average order', rs(Math.round(SALES / ORDERS))], ['Busiest hour', `${hour(PEAK[0])} to ${hour(PEAK[0] + 1)}`]].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="mt-1 font-display text-[1.6rem] leading-tight font-extrabold tracking-tight sm:text-[1.75rem]">{v}</dd></div>)}

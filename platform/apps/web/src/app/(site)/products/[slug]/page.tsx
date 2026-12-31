@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/Icon';
+import { Layers, PageScene } from '@/components/PageScene';
 import { Sandbox } from '@/components/Sandbox';
 import { Availability, DemoBand } from '@/components/ui';
 import { ProductVisual } from '@/components/visuals';
@@ -23,15 +24,10 @@ export default async function ProductPage({ params }: Props) {
   const at = PRODUCTS.indexOf(p), more = [1, 2, 3].map((n) => PRODUCTS[(at + n) % PRODUCTS.length]!);
   return (
     <>
-      <section className="bg-[linear-gradient(180deg,#fff,#fff7f2)]"><div className="wrap grid items-center gap-12 py-10 md:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-16">
-        <div>
-          {!p.live && <Availability live={false} />}
-          <h1 className="h1">{p.name}</h1>
-          <p className="lead mt-5 md:text-xl">{p.intro}</p>
-          <div className="mt-8 flex flex-wrap gap-3"><Link href="/demo" className="btn">Book a free demo</Link><Link href="#try" className="btn-line">Try it here</Link></div>
-        </div>
-        <div className="min-w-0"><ProductVisual kind={p.visual} /></div>
-      </div></section>
+      <PageScene photo="/scene/room.webp" title={p.name} text={<><p>{p.intro}</p>{!p.live && <p className="mt-4"><Availability live={false} /></p>}</>}
+        actions={<><Link href="/demo" className="btn">Book a free demo</Link><Link href="#try" className="btn-line">Try it here</Link></>}>
+        <Layers><ProductVisual kind={p.visual} /></Layers>
+      </PageScene>
       <section className="border-y border-line"><div className="wrap grid gap-x-12 gap-y-9 py-14 md:grid-cols-3 md:py-18">
         {p.points.map(([title, text]) => <div key={title}><h2 className="text-[1.4rem]">{title}</h2><p className="mt-2.5 text-[17px] leading-relaxed text-muted">{text}</p></div>)}
       </div></section>

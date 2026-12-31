@@ -156,6 +156,15 @@ try {
         }
       }, h);
     }),
+    check('every page keeps its width and its title while the camera moves', async () => {
+      for (const w of [360, 1440]) await page(w, async (p) => {
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+        for (const url of [...PAGES, '/products/qr-ordering', '/solutions/quick-service', '/solutions/fine-dining']) {
+          await p.goto(WEB + url); const h = await p.getByRole('heading', { level: 1 }).boundingBox(); assert.ok(h.y >= 60 && h.x + h.width <= w && h.y + h.height < 900, `title of ${url} at ${w}`);
+          for (const y of [300, 800, 1500]) { await p.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y); await p.waitForTimeout(60); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${url} at ${w}, scrolled ${y}`); }
+        }
+      });
+    }),
     check('hero demo plays, pauses and can be stepped by hand; still when motion is reduced', () => page(390, async (p) => {
       await p.goto(WEB); const scene = (n) => p.getByRole('button', { name: new RegExp(`^Scene ${n}`) });
       await p.locator('#how-it-works').scrollIntoViewIfNeeded(); await p.waitForTimeout(4200);

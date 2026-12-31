@@ -69,7 +69,7 @@ export function HeroStage() {
 
   return (
     <div ref={ref} id="how-it-works" className="mx-auto max-w-[900px] min-w-0">
-      <section aria-label="Sample order" className="relative isolate">
+      <section aria-label="Sample order" className="day relative isolate">
         <Room />
         <Compact step={step} go={go} />
         <Counter step={step} go={go} />
@@ -104,10 +104,10 @@ export function PlayLink({ children, className = 'btn-line max-sm:w-full' }: { c
 /** The restaurant behind the counter: one soft photograph and a counter top. */
 function Room() {
   return (
-    <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-3xl bg-soft">
+    <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-3xl bg-[#1d110a]">
       <Image src="/places/counter.webp" alt="" fill sizes="(min-width:960px) 900px, 100vw" className="object-cover object-[50%_30%]" />
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(255_240_230/.18),rgb(255_244_236/.5))]" />
-      <div className="absolute inset-x-0 bottom-0 h-[21%] border-t border-white/80 bg-[linear-gradient(180deg,#f3e6da,#e6d2c1)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(11_6_4/.35),rgb(11_6_4/.62))]" />
+      <div className="absolute inset-x-0 bottom-0 h-[21%] border-t border-[#8a5b3a]/60 bg-[linear-gradient(180deg,#4a2c1a,#1d100a)]" />
     </div>
   );
 }
@@ -305,7 +305,7 @@ export function Ticket({ ready }: { ready: boolean }) {
 
 export function PhoneShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="relative rounded-[30px] bg-[linear-gradient(145deg,#6d6d70,#2a2a2c_35%,#19191a)] p-[4px] shadow-[0_24px_36px_-14px_rgb(74_38_16/.6)]">
+    <div className="day relative rounded-[30px] bg-[linear-gradient(145deg,#6d6d70,#2a2a2c_35%,#19191a)] p-[4px] shadow-[0_24px_36px_-14px_rgb(74_38_16/.6)]">
       <div className="relative overflow-hidden rounded-[26px] bg-white text-[12px]">
         <div aria-hidden="true" className="flex h-7 items-center justify-between px-4 text-[11px] font-semibold"><span>8:42</span><span className="absolute top-2 left-1/2 h-3 w-12 -translate-x-1/2 rounded-full bg-black" /><span className="h-2 w-4 rounded-[2px] border border-ink/60 bg-ink/70" /></div>
         {children}

@@ -75,7 +75,7 @@ export function Scene({ price, days }: { price: string; days: number }) {
               <h2 className="h2 text-white">One order moves through every screen.</h2>
               <ol className="scene-list">{PARTS.map(([name, text], i) => <li key={name} data-on={active === i || undefined}><b className="font-display text-xl font-bold">{name}</b><p>{text}</p></li>)}</ol>
             </div>
-            <div aria-hidden="true" inert className="scene-view"><div className="scene-stack" data-focus={active >= 0 || undefined}>
+            <div aria-hidden="true" inert className="day scene-view"><div className="scene-stack" data-focus={active >= 0 || undefined}>
               <div className="scene-base" />
               {[0, 1, 2, 3].map((n) => <i key={n} className={`scene-rod scene-rod-${n}`} />)}
               {PARTS.map(([name, , Sheet], i) => <div key={name} className="scene-sheet" data-on={active === i || undefined} data-above={i < active || undefined} style={{ '--n': PARTS.length - 1 - i } as React.CSSProperties}><Sheet /></div>)}

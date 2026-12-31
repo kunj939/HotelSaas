@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatPaise, TRIAL_DAYS } from '@tablebloom/shared';
+import { PageScene } from '@/components/PageScene';
 import { DemoBand, Faq, PlanCards, PlanTable } from '@/components/ui';
 import { getPlans } from '@/lib/prices';
 
@@ -19,9 +20,8 @@ const EXTRAS: [string, string][] = [
 export default function Pricing() {
   return (
     <>
-      <section className="wrap pt-12 pb-18 md:pt-18 md:pb-24">
-        <h1 className="h1">One price per outlet.</h1>
-        <p className="lead mt-5 mb-12">Orders are not limited or charged per bill. Pay by the month, or for a year at once. <b className="font-semibold text-ink">Every new restaurant gets {TRIAL_DAYS} days free.</b></p>
+      <PageScene photo="/places/restaurant-chains.webp" focus="50% 72%" title="One price per outlet." text={<p>Orders are not limited or charged per bill. Pay by the month, or for a year at once. <b className="font-semibold text-ink">Every new restaurant gets {TRIAL_DAYS} days free.</b></p>} />
+      <section className="wrap pt-4 pb-18 md:pb-24">
         <h2 className="sr-only">Plans</h2>
         <PlanCards />
       </section>

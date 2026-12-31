@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 
+import { PageScene } from '@/components/PageScene';
+
 export const metadata: Metadata = { title: 'Terms', alternates: { canonical: '/terms' } };
 
 // Draft. Needs legal review before launch (see docs/PROGRESS.md).
@@ -13,9 +15,11 @@ const PARTS: [string, string][] = [
 
 export default function Terms() {
   return (
-    <article className="wrap max-w-[820px]! py-16">
-      <h1 className="h1">Terms</h1>
+    <article>
+      <PageScene photo="/places/cafes.webp" focus="50% 60%" title="Terms" />
+      <div className="wrap pb-24 [&>section]:max-w-[720px]">
       {PARTS.map(([t, d]) => <section key={t} className="mt-9"><h2 className="text-xl">{t}</h2><p className="mt-2 leading-relaxed text-muted">{d}</p></section>)}
+      </div>
     </article>
   );
 }

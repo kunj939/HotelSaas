@@ -32,7 +32,7 @@ export function Sandbox({ start = 'Guest' }: { start?: Tab }) {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_40px_70px_-45px_rgb(74_38_16/.55)]">
+    <div className="day overflow-hidden rounded-2xl border border-line bg-white shadow-[0_40px_70px_-45px_rgb(74_38_16/.55)]">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-line px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-[#fde4da] font-display text-lg font-extrabold text-brand-dark">B</span><p className="leading-tight"><b className="font-display text-[17px]">Bloom Bistro, Jaipur</b><span className="block text-sm text-muted">Sample restaurant. Nothing is sent to us.</span></p></div>
         <div role="group" aria-label="See it as" className="flex rounded-[10px] bg-[#f3f3f3] p-1 max-md:order-last max-md:w-full lg:ml-auto">

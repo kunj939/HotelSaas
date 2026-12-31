@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/Icon';
+import { PageScene } from '@/components/PageScene';
 import { Availability, DemoBand } from '@/components/ui';
 import { PRODUCTS, SOLUTIONS } from '@/lib/site';
+
+// The upright photos are cropped to where the tables or the sweets are.
+const FOCUS: Record<string, string> = { 'fine-dining': '50% 84%', 'restaurant-chains': '50% 74%', 'sweet-shops': '50% 60%' };
 
 type Props = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
@@ -21,14 +24,11 @@ export default async function SolutionPage({ params }: Props) {
   if (!s) notFound();
   return (
     <>
-      <section className="wrap grid items-center gap-10 py-8 md:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-16">
-        <div><h1 className="h1">{s.name}</h1><p className="lead mt-5 md:text-xl">{s.intro}</p><div className="mt-8 flex flex-wrap gap-3"><Link href="/demo" className="btn">Book a free demo</Link><Link href="/sandbox" className="btn-line">Try the sandbox</Link></div></div>
-        <Image src={`/places/${s.slug}.webp`} alt="" width={1400} height={1000} priority sizes="(min-width:1024px) 55vw, 100vw" className="aspect-[4/3] w-full rounded-3xl object-cover lg:aspect-[7/5]" />
-      </section>
-      <section className="band mt-6 bg-soft"><div className="wrap grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
+      <PageScene tall photo={`/places/${s.slug}.webp`} focus={FOCUS[s.slug]} title={s.name} text={<p>{s.intro}</p>} actions={<><Link href="/demo" className="btn">Book a free demo</Link><Link href="/sandbox" className="btn-line">Try the sandbox</Link></>} />
+      <section className="band bg-soft"><div className="wrap grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
         <h2 className="h2">How a service runs.</h2>
         <ol>{s.flow.map(([title, text], i) => (
-          <li key={title} className="relative flex gap-6 pb-10 last:pb-0 not-last:before:absolute not-last:before:top-12 not-last:before:bottom-1 not-last:before:left-[21px] not-last:before:w-0.5 not-last:before:bg-[#f3cdbd]">
+          <li key={title} className="relative flex gap-6 pb-10 last:pb-0 not-last:before:absolute not-last:before:top-12 not-last:before:bottom-1 not-last:before:left-[21px] not-last:before:w-0.5 not-last:before:bg-brand/45">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-dark font-display text-lg font-extrabold text-white">{i + 1}</span>
             <div className="pt-1.5"><h3 className="text-2xl">{title}</h3><p className="mt-1.5 text-lg text-muted">{text}</p></div>
           </li>

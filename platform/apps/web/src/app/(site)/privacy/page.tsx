@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageScene } from '@/components/PageScene';
 import { SUPPORT_EMAIL } from '@/lib/site';
 
 export const metadata: Metadata = { title: 'Privacy Policy', alternates: { canonical: '/privacy' } };
@@ -16,10 +17,12 @@ const PARTS: [string, string][] = [
 
 export default function Privacy() {
   return (
-    <article className="wrap max-w-[820px]! py-16">
-      <h1 className="h1">Privacy Policy</h1>
+    <article>
+      <PageScene photo="/places/cafes.webp" focus="50% 60%" title="Privacy Policy" />
+      <div className="wrap pb-24 [&>section]:max-w-[720px]">
       {PARTS.map(([t, d]) => <section key={t} className="mt-9"><h2 className="text-xl">{t}</h2><p className="mt-2 leading-relaxed text-muted">{d}</p></section>)}
       <section className="mt-9"><h2 className="text-xl">Your choices</h2><p className="mt-2 leading-relaxed text-muted">You can ask to see, correct or delete your demo request by writing to <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. For an order, contact the restaurant.</p></section>
+      </div>
     </article>
   );
 }

@@ -87,14 +87,13 @@ export async function Faq() {
 
 export function DemoBand() {
   return (
-    <section className="wrap pb-18 md:pb-28">
-      <div className="grid overflow-hidden rounded-3xl bg-soft md:grid-cols-2">
-        <div className="flex flex-col items-start justify-center p-8 sm:p-12 lg:p-16">
-          <h2 className="h2">See it with your own menu.</h2>
-          <p className="mt-4 max-w-[42ch] text-lg leading-relaxed text-muted">Tell us about your restaurant. We will call at a time that does not clash with service.</p>
-          <Link href="/demo" className="btn mt-8">Book a free demo</Link>
-        </div>
-        <Image src="/places/service.webp" alt="" width={1000} height={667} sizes="(min-width:768px) 50vw, 100vw" className="h-full min-h-60 w-full object-cover md:min-h-[400px]" />
+    <section className="shot shot-band">
+      <div aria-hidden="true" className="shot-photo"><Image src="/places/service.webp" alt="" fill sizes="100vw" style={{ objectPosition: '60% 45%' }} /></div>
+      <div aria-hidden="true" className="shot-shade" />
+      <div className="wrap relative">
+        <h2 className="h1 max-w-[12ch]">See it with your own menu.</h2>
+        <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-white/85">Tell us about your restaurant. We will call at a time that does not clash with service.</p>
+        <Link href="/demo" className="btn mt-8">Book a free demo</Link>
       </div>
     </section>
   );

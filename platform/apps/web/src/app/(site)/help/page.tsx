@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageScene } from '@/components/PageScene';
 import { DemoBand, Faq } from '@/components/ui';
 import { SUPPORT_EMAIL } from '@/lib/site';
 
@@ -16,7 +17,7 @@ const STEPS: [string, string][] = [
 export default function Help() {
   return (
     <>
-      <section className="border-b border-line bg-soft"><div className="wrap py-14 md:py-20"><h1 className="h1">Help Centre</h1><p className="lead mt-5">Set up your restaurant and find quick answers. Still stuck? Write to <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p></div></section>
+      <PageScene photo="/places/quick-service.webp" focus="60% 40%" title="Help Centre" text={<p>Set up your restaurant and find quick answers. Still stuck? Write to <a className="link" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>} />
       <section id="getting-started" className="band wrap grid gap-10 lg:grid-cols-[1fr_1.7fr] lg:gap-16">
         <div><h2 className="h2">Getting started.</h2><p className="mt-4 max-w-[32ch] text-lg text-muted">Do these in order, before you open to guests.</p></div>
         <ol className="border-t border-line">{STEPS.map(([t, d], i) => <li key={t} className="flex gap-6 border-b border-line py-6"><span className="w-8 shrink-0 font-display text-2xl font-extrabold text-brand-dark">{i + 1}</span><div><h3 className="text-xl">{t}</h3><p className="mt-1 text-muted">{d}</p></div></li>)}</ol>
