@@ -77,7 +77,6 @@ export function Scene({ price, days }: { price: string; days: number }) {
             </div>
             <div aria-hidden="true" inert className="day scene-view"><div className="scene-stack" data-focus={active >= 0 || undefined}>
               <div className="scene-base" />
-              {[0, 1, 2, 3].map((n) => <i key={n} className={`scene-rod scene-rod-${n}`} />)}
               {PARTS.map(([name, , Sheet], i) => <div key={name} className="scene-sheet" data-on={active === i || undefined} data-above={i < active || undefined} style={{ '--n': PARTS.length - 1 - i } as React.CSSProperties}><Sheet /></div>)}
             </div></div>
           </div>
@@ -99,7 +98,7 @@ function OrderSheet() {
 function KitchenSheet() {
   return (
     <div className="flex h-full gap-6 bg-[#f3ece4] p-6">
-      <div className="w-[230px] rotate-[-1.5deg] [&_*]:text-[15px]"><Ticket ready={false} /></div>
+      <div className="w-[230px] [&_*]:text-[15px]"><Ticket ready={false} /></div>
       <div className="flex flex-1 flex-col"><b className="font-display text-xl">Kitchen</b><ul className="mt-4 space-y-3">{lines(CART).map((l) => <li key={l.id} className="flex items-center gap-3 rounded-lg bg-white p-2.5 font-semibold"><Image src={`/dishes/${l.id}.jpg`} alt="" width={104} height={104} className="size-11 rounded-md object-cover" />{l.qty} × {l.name}</li>)}</ul><p className="mt-auto rounded-lg bg-ink py-3 text-center font-semibold text-white">Mark ready</p></div>
     </div>
   );
