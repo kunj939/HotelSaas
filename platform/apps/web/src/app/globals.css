@@ -41,6 +41,77 @@
   .link { @apply font-semibold text-brand-dark underline-offset-4 hover:underline; }
 }
 
+/* The opening scene of the home page. --plate is the photo's width; every layer has the same shape, so they line up.
+   --edge is where the table top sits on the screen: the headline stands behind it, at 72.8% of the photo's height. */
+.scene {
+  --edge: 60svh; --plate: max(100vw, 144.4svh); --x: 50%; --glow: #ffb066;
+  position: relative; margin-top: -77px; background: #0b0604; color: #fff;
+}
+.scene-stage { position: relative; --walk: 0; --soft: 0; --copy: 1; --come: 1; --tilt: 1; --open: 1; }
+.scene-room { position: relative; height: 100svh; min-height: 600px; overflow: clip; }
+.scene-plate { position: absolute; left: 50%; top: calc(var(--edge) - var(--plate) * .504); width: var(--plate); aspect-ratio: 2200 / 1524; transform-origin: 50% 52%; will-change: transform; }
+.scene-back { transform: translateX(calc(-1 * var(--x))) scale(calc(1 + var(--walk) * .16)); }
+.scene-front { pointer-events: none; transform: translateX(calc(-1 * var(--x))) scale(calc(1 + var(--walk) * 1.9)); opacity: calc(1.6 - var(--walk) * 1.7); }
+.scene-back .scene-soft { opacity: calc(var(--soft) * 1.2); }
+.scene-front .scene-soft { opacity: calc(var(--soft) * 1.6 - .1); }
+.scene-front > img:first-child { opacity: calc(1.3 - var(--soft) * 1.5); }
+.scene-glow { position: absolute; width: 21%; aspect-ratio: 1; translate: -50% -50%; background: radial-gradient(closest-side, rgb(255 176 102 / .42), rgb(255 140 60 / .12) 45%, transparent); mix-blend-mode: screen; }
+.scene-type { position: absolute; inset-inline: 0; top: 0; height: calc(var(--edge) - .02em); font-size: min(9.6vw, 21svh); display: flex; align-items: end; padding-inline: 7vw; transform-origin: 50% 74%; transform: scale(calc(1 + var(--walk) * .75)); opacity: calc(1.9 - var(--walk) * 2.2); }
+.scene-type h1 { font-weight: 800; line-height: .95; letter-spacing: -.05em; color: transparent; background: linear-gradient(180deg, #fff3e2 8%, #f0cda6 48%, #d98a58); background-clip: text; padding-block: .06em .2em; margin-bottom: -.2em; }
+.scene-sync { display: block; background: linear-gradient(180deg, #ffa56f, #f4511e 60%, #a8320c); background-clip: text; padding-bottom: .2em; margin-bottom: -.2em; }
+.scene-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgb(11 6 4 / .72), transparent 20%, transparent calc(var(--edge) + 1svh), rgb(11 6 4 / .82) calc(var(--edge) + 14svh), #0b0604 96%); }
+.scene-copy { position: absolute; inset-inline: 0; bottom: max(28px, 5svh); opacity: var(--copy); }
+.scene-tagline { color: #fff; }
+.scene-tagline span { color: #ff8f5e; }
+.scene-screen { position: relative; overflow: clip; padding-block: 72px; background: radial-gradient(60vw 60svh at 68% 46%, #3a1d0d, transparent 72%); }
+.scene-grid { display: grid; align-items: center; gap: 24px 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); }
+.scene-list { margin-top: 32px; display: grid; gap: 18px; }
+.scene-list p { color: rgb(255 255 255 / .74); margin-top: 2px; max-width: 40ch; }
+.scene-view { height: min(84svh, 820px); min-height: 560px; position: relative; perspective: 2400px; }
+.scene-stack { --w: 600px; --h: 380px; --gap: 112px; position: absolute; left: 50%; top: 50%; margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2); width: var(--w); height: var(--h); transform-style: preserve-3d; color: var(--color-ink);
+  scale: var(--fit, 1); --fit: .96;
+  transform: translateY(calc((1 - var(--come)) * 90svh)) rotateX(calc(var(--tilt) * 57deg)) rotateZ(calc(var(--tilt) * -36deg)) translateZ(calc(var(--open) * -1.75 * var(--gap))) scale(calc(.94 - var(--tilt) * .02)); }
+.scene-sheet, .scene-base { position: absolute; inset: 0; border-radius: 16px; }
+.scene-sheet { overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgb(255 214 180 / .5), 0 0 60px rgb(0 0 0 / .45); transform: translateZ(calc(var(--n) * (var(--open) * var(--gap) + .5px))); filter: brightness(.86); transition: filter 380ms ease, translate 380ms ease, opacity 380ms ease; backface-visibility: hidden; }
+.scene-base { inset: -12px; border-radius: 26px; background: linear-gradient(150deg, #4b4745, #1d1a19 40%, #0f0d0c); box-shadow: 0 0 0 1px rgb(255 200 160 / .3), 0 0 130px 30px rgb(255 130 50 / .2); transform: translateZ(calc(-3px - var(--open) * var(--gap) * .8)); }
+/* Depth of field: while the camera looks at one layer, the others are dark and out of focus. */
+.scene-stack[data-focus] .scene-sheet { filter: brightness(.34) blur(3px); }
+.scene-stack[data-focus] .scene-sheet[data-on] { filter: none; translate: 34px 34px; }
+.scene-stack .scene-sheet[data-above] { opacity: .07; }
+/* The rods that hold the layers in an exploded drawing. */
+.scene-rod { position: absolute; width: calc(var(--gap) * 4.8); height: 0; border-top: 2px dashed rgb(255 176 120 / .55); transform-origin: 0 0; opacity: var(--open); }
+.scene-rod-0 { left: 14px; top: 14px; } .scene-rod-1 { right: auto; left: calc(100% - 14px); top: 14px; } .scene-rod-2 { left: 14px; top: calc(100% - 14px); } .scene-rod-3 { left: calc(100% - 14px); top: calc(100% - 14px); }
+.scene-rod { transform: translateZ(calc(var(--open) * var(--gap) * -.8)) rotateY(-90deg) scaleX(var(--open)); }
+
+.scene.moving { height: 480svh; }
+.scene.moving .scene-stage { position: sticky; top: 0; height: 100svh; min-height: 600px; overflow: clip; }
+.scene.moving :is(.scene-room, .scene-screen) { position: absolute; inset: 0; height: auto; }
+.scene.moving .scene-screen { display: grid; align-items: center; padding-block: 76px 12px; background: radial-gradient(60vw 60svh at 68% 46%, rgb(74 36 14 / calc(var(--come) * .85)), transparent 72%), rgb(11 6 4 / calc(var(--come) * .84)); }
+.scene.moving .scene-words { opacity: calc(var(--open) * 1.4 - .3); }
+.scene.moving .scene-list li { opacity: .42; transition: opacity 380ms ease; }
+.scene.moving .scene-list li[data-on] { opacity: 1; }
+.scene.moving [data-act=room] .scene-screen, .scene.moving [data-act=screen] .scene-copy { visibility: hidden; }
+@media (width < 64rem) {
+  .scene-grid { grid-template-columns: minmax(0, 1fr); }
+  .scene-view { height: calc(100svh - 320px); min-height: 260px; }
+  .scene-stack { --fit: .84; }
+  .scene.moving .scene-words { display: contents; }
+  .scene.moving .scene-words > h2 { order: -1; opacity: calc(var(--open) * 1.4 - .3); }
+  /* One caption at a time under the drawing. */
+  .scene.moving .scene-list { order: 1; margin: 0; min-height: 86px; }
+  .scene.moving .scene-list li { grid-area: 1 / 1; opacity: 0; }
+}
+@media (width < 40rem) {
+  .scene { --edge: 53svh; --plate: 150svh; --x: 45%; }
+  .scene-type { font-size: min(15.4vw, 11svh); padding-inline: 20px; }
+  .scene-type h1 { line-height: .94; }
+  .scene-line { display: block; }
+  .scene-stack { --fit: .5; }
+}
+@media (height < 800px) { .scene-stack { --fit: .8; } }
+@media (width < 64rem) and (height < 800px) { .scene-stack { --fit: .6; } }
+@media (width < 40rem) and (height < 720px) { .scene-stack { --fit: .42; } }
+
 /* Tables on a phone: the first cell is the row's title, the others carry their heading. */
 @media (width < 40rem) {
   .rows, .rows tbody { display: block; }

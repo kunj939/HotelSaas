@@ -9,7 +9,7 @@ All are from Pexels, under the [Pexels licence](https://www.pexels.com/license/)
 | File | Source |
 |---|---|
 | fine-dining | https://www.pexels.com/photo/32657750/ |
-| cafes, counter (blurred, warmed copy behind the hero) | https://www.pexels.com/photo/23877500/ |
+| cafes, counter (blurred, warmed copy behind the sample order), `scene/` (darkened and cut into a front and a back layer for the opening of the home page) | https://www.pexels.com/photo/23877500/ |
 | quick-service | https://www.pexels.com/photo/39025942/ |
 | cloud-kitchens | https://www.pexels.com/photo/12181750/ |
 | bakeries | https://www.pexels.com/photo/31688651/ |

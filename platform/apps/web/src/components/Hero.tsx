@@ -7,7 +7,7 @@ import { type Cart, cartTotal, initial, lines, openOrders, reduce, type Sim, tot
 import { Icon, type IconName } from './Icon';
 import { LogoMark } from './Logo';
 
-const CART: Cart = { 'paneer-lababdar': 1, 'garlic-naan': 2, 'sweet-lassi': 2 };
+export const CART: Cart = { 'paneer-lababdar': 1, 'garlic-naan': 2, 'sweet-lassi': 2 };
 const TABLE = 12, ORDER = 45, BILL = 120;
 const DUE = totals(cartTotal(CART));
 // Sales before the sample evening starts, so the day looks like a day.
@@ -24,7 +24,7 @@ const SCENES: [string, string][] = [
 ];
 
 // Each scene is a real state of the sample restaurant, so numbers cannot disagree between screens.
-const STATES: Sim[] = (() => {
+export const STATES: Sim[] = (() => {
   const free = initial();
   const placed = reduce(free, { type: 'place', table: TABLE, cart: CART, guest: 'Asha' });
   const next = (s: Sim) => reduce(s, { type: 'advance', no: ORDER });
@@ -68,7 +68,7 @@ export function HeroStage() {
   const control = step === last ? 'Replay' : playing ? 'Pause' : 'Play';
 
   return (
-    <div ref={ref} id="how-it-works" className="min-w-0 xl:-mr-5 min-[1400px]:-mr-14">
+    <div ref={ref} id="how-it-works" className="mx-auto max-w-[900px] min-w-0">
       <section aria-label="Sample order" className="relative isolate">
         <Room />
         <Compact step={step} go={go} />
@@ -97,15 +97,15 @@ export function HeroStage() {
 }
 
 /** Goes to the sample order and starts it, so the button does something even when the stage is already in view. */
-export function PlayLink({ children }: { children: React.ReactNode }) {
-  return <a href="#how-it-works" onClick={() => dispatchEvent(new Event('play-sample'))} className="btn-line max-sm:w-full"><Icon name="play" className="size-4" />{children}</a>;
+export function PlayLink({ children, className = 'btn-line max-sm:w-full' }: { children: React.ReactNode; className?: string }) {
+  return <a href="#how-it-works" onClick={() => dispatchEvent(new Event('play-sample'))} className={className}><Icon name="play" className="size-4" />{children}</a>;
 }
 
 /** The restaurant behind the counter: one soft photograph and a counter top. */
 function Room() {
   return (
     <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-3xl bg-soft">
-      <Image src="/places/counter.webp" alt="" fill priority sizes="(min-width:1280px) 760px, 100vw" className="object-cover object-[50%_30%]" />
+      <Image src="/places/counter.webp" alt="" fill sizes="(min-width:960px) 900px, 100vw" className="object-cover object-[50%_30%]" />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(255_240_230/.18),rgb(255_244_236/.5))]" />
       <div className="absolute inset-x-0 bottom-0 h-[21%] border-t border-white/80 bg-[linear-gradient(180deg,#f3e6da,#e6d2c1)]" />
     </div>
@@ -273,7 +273,7 @@ function BillPanel({ go }: { go: (n: number) => void }) {
 }
 
 const HOURS = [['12', 28], ['1', 64], ['2', 52], ['3', 20], ['4', 14], ['5', 18], ['6', 34], ['7', 72], ['8', 88]] as const;
-function SalesView({ s }: { s: Sim }) {
+export function SalesView({ s }: { s: Sim }) {
   return (
     <div className="enter flex h-full flex-col">
       <b className="font-display text-[14px] max-md:hidden">Today</b>

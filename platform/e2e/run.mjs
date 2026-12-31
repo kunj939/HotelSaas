@@ -144,11 +144,23 @@ try {
       await stage.getByText('Bill 120, table 12').waitFor(); await stage.getByText('₹44,133').locator('visible=true').waitFor(); // 43,524 + 609
       await p.getByRole('button', { name: 'Replay the sample order' }).waitFor();
     })),
+    check('opening scene: the camera walks in, the screen comes apart, and each part comes into focus', async () => {
+      for (const [w, h] of [[1440, 900], [1024, 768], [768, 1024], [390, 844], [360, 640]]) await page(w, async (p) => {
+        await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.goto(WEB); await p.locator('.scene.moving').waitFor();
+        const line = p.getByRole('main').getByRole('link', { name: 'Book a free demo' }).first(), b = await line.boundingBox(), t = await p.getByRole('heading', { level: 1 }).boundingBox();
+        assert.ok(b.y + b.height <= h && t.y >= 60 && t.x + t.width <= w, `headline and button are on the first screen at ${w}`); await shot(p, `scene-${w}-0`);
+        const at = async (x) => { await p.evaluate((y) => { const s = document.getElementById('scene'); scrollTo({ top: (s.offsetHeight - innerHeight) * y, behavior: 'instant' }); }, x); await p.waitForTimeout(1100); };
+        for (const [n, x] of [[1, 0.16], [2, 0.36], [3, 0.5], [4, 0.58], [5, 0.76], [6, 0.97]]) {
+          await at(x); await shot(p, `scene-${w}-${n}`); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `no sideways scroll at ${w}`);
+          if (n > 3) { const on = p.locator('.scene-list li[data-on]'); assert.equal(await on.locator('b').innerText(), { 4: 'Order', 5: 'Kitchen', 6: 'Sales' }[n]); const c = await on.boundingBox(); assert.ok(c.y >= 76 && c.y + c.height <= h, `caption ${n} is on the screen at ${w}`); }
+        }
+      }, h);
+    }),
     check('hero demo plays, pauses and can be stepped by hand; still when motion is reduced', () => page(390, async (p) => {
       await p.goto(WEB); const scene = (n) => p.getByRole('button', { name: new RegExp(`^Scene ${n}`) });
       await p.locator('#how-it-works').scrollIntoViewIfNeeded(); await p.waitForTimeout(4200);
       assert.equal(await scene(1).getAttribute('aria-current'), 'step', 'must not move on its own with reduced motion');
-      await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.getByRole('link', { name: 'See how it works' }).click();
+      await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await p.emulateMedia({ reducedMotion: 'no-preference' }); await p.locator('.scene.moving').waitFor(); await p.getByRole('link', { name: 'See how it works' }).click();
       await p.locator('button[aria-label^="Scene 2"][aria-current=step]').waitFor(); await p.getByRole('button', { name: 'Pause the sample order' }).click();
       await p.waitForTimeout(4200); assert.equal(await scene(2).getAttribute('aria-current'), 'step', 'paused');
       await scene(6).click(); await p.getByRole('region', { name: 'Sample order' }).getByRole('button', { name: 'Record UPI, ₹609' }).waitFor();

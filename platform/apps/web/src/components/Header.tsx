@@ -29,6 +29,7 @@ export function Header() {
   const [open, setOpen] = useState<Menu | null>(null);
   const [mobile, setMobile] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [overScene, setOverScene] = useState(true);
   const ref = useRef<HTMLElement>(null);
   const path = usePathname();
   const close = () => { setOpen(null); setMobile(false); };
@@ -42,15 +43,17 @@ export function Header() {
       close();
     };
     const click = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
-    const scroll = () => setScrolled(scrollY > 8);
+    const scroll = () => { setScrolled(scrollY > 8); setOverScene((document.getElementById('scene')?.getBoundingClientRect().bottom ?? 0) > 76); };
     scroll();
     document.addEventListener('keydown', key);
     document.addEventListener('click', click);
     addEventListener('scroll', scroll, { passive: true });
     return () => { document.removeEventListener('keydown', key); document.removeEventListener('click', click); removeEventListener('scroll', scroll); };
-  }, []);
+  }, [path]);
   useEffect(() => { document.body.style.overflow = mobile ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [mobile]);
 
+  // Over the dark opening of the home page the header is clear, with white text.
+  const dark = path === '/' && overScene && !open && !mobile;
   const here = (m: Menu) => path.startsWith(`/${m.toLowerCase()}`) || (m === 'Resources' && path === '/help');
   const link = (active: boolean) => `relative flex min-h-11 items-center gap-1 px-2.5 font-medium whitespace-nowrap xl:px-3.5 transition-colors hover:text-brand-dark after:absolute after:inset-x-2.5 xl:after:inset-x-3.5 after:bottom-1 after:h-0.5 after:origin-left after:rounded-full after:bg-brand after:transition-transform after:duration-200 ${active ? 'after:scale-x-100' : 'after:scale-x-0'}`;
   const button = (m: Menu) => (
@@ -60,7 +63,7 @@ export function Header() {
   );
 
   return (
-    <header ref={ref} className={`sticky top-0 z-50 border-b bg-white transition-colors duration-200 ${scrolled || open || mobile ? 'border-line' : 'border-transparent'}`}
+    <header ref={ref} className={`sticky top-0 z-50 border-b text-ink transition-colors duration-200 ${dark ? 'border-transparent [--color-ink:#fff]' : `bg-white ${scrolled || open || mobile ? 'border-line' : 'border-transparent'}`}`}
       onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(null); }}>
       <div className="wrap flex h-[76px] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <Link href="/" onClick={close} aria-label="TableBloom home" className="justify-self-start"><Logo /></Link>
